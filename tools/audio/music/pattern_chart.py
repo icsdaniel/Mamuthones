@@ -1872,6 +1872,120 @@ def clean(song_data, level, chart, score):
     raise SystemExit(f"{level}: still failing")
 
 
+# More tilts (Daniele, 2026-11-30: "make tilt a little bit more pushy ... it would be nice to feel like
+# it's more in the gameplay"; "you can try even a bit more some times"). Added on the finished charts,
+# per level (the game's names): where a tilt goes, and the bars a short run of tilts (up-down-up-down on
+# the beats) may take. Every tilt sits on a beat with a drum, the bass or a tune note under it, a step
+# on its beat becomes a ring (Medium up), plain taps too close to it give way (at most TILT_EVICT), and
+# a tilt the game's rules would reject is not added.
+MORE_TILTS = {
+    # beats of the bar (0-3) that may ring, in grooves; runs: (which bars, beats) in loud bars
+    "easy": {"beats": (0, 2), "every": 2, "run": None, "one": True},   # one of the beats, the first that fits
+    "medium": {"beats": (0,), "every": 1, "loud_beats": (0, 2), "run": None},
+    "hard": {"beats": (0, 2), "every": 1, "run": (4, (0, 1, 2, 3))},     # a run on every 4th loud bar
+    "expert": {"beats": (0, 2), "every": 1, "run": (2, (0, 1, 2, 3))},   # ... every other loud bar
+}
+TILT_EVICT = {"easy": 1, "medium": 2, "hard": 2, "expert": 3}
+RUN_MIN_SPB = 0.4      # runs of tilts on every beat only when a beat is this long (s) or longer
+
+
+def more_tilts(song, song_data, level, chart, score, below=()):
+    """below: the level under this one's tilt beats, tried first, so a level never tilts less."""
+    rule = MORE_TILTS[level]
+    built = SHIFT.get(level, "expert")
+    before_s, after_s = TILT_BEFORE[built], TILT_AFTER[built]
+    spb = song.spb
+    added = 0
+
+    def ok_errors(ch):
+        errs, _ = V.check_chart(song_data, level, ch, None)
+        return [e for e in errs if "peak" not in e and "finale" not in e]
+
+    base = len(ok_errors(chart))
+
+    def heard(b):
+        t = slot_of(song, b)
+        return t < song.n and (song.drum(t) >= 0.4 or song.a["bass"][t] >= 0.5 or song.lead(t) >= ON or song.a["e"][t] > 0.5)
+
+    first = min(n["b"] for n in chart)
+
+    def try_add(b):
+        nonlocal chart, added
+        if b < first:
+            return False
+        if any(n["k"] in ("bell", "ring") and abs(n["b"] - b) < 1.0 - 1e-6 for n in chart):
+            return False
+        if any(n["k"] == "stomp" and abs(n["b"] - b) < 2.0 for n in chart):
+            return False
+        if any(n["k"] == "hold" and n["b"] - 0.5 < b < n["b"] + n["len"] + 0.5 for n in chart):
+            return False
+        if any(n["k"] == "rest" and n["b"] - 1.0 <= b < n["b"] + n.get("len", 0) + 0.5 for n in chart):
+            return False
+        if not heard(b):
+            return False
+        at = [n for n in chart if abs(n["b"] - b) < 1e-3]
+        near = [n for n in chart if n not in at and -before_s - 1e-6 < (n["b"] - b) * spb < after_s + 1e-6]
+        if any(n["k"] != "step" for n in near) or len(near) > TILT_EVICT[level]:
+            return False
+        trial = [n for n in chart if n not in near and n not in at]
+        if at:
+            if len(at) != 1 or at[0]["k"] != "step":
+                return False
+            if level == "easy":     # no rings on Easy: the bell takes the beat
+                if len(near) >= TILT_EVICT[level]:
+                    return False
+                trial.append({"b": b, "k": "bell"})
+            else:
+                trial.append({"b": b, "k": "ring", "lane": at[0]["lane"]})
+        else:
+            trial.append({"b": b, "k": "bell"})
+        trial.sort(key=lambda n: (n["b"], n.get("lane", -1)))
+        if len(ok_errors(trial)) > base:
+            return False
+        chart = trial
+        added += 1
+        return True
+
+    for b in below:
+        try_add(b)
+    loud_bars = []
+    for bar in range(song.bars):
+        k = song.kind.get(bar)
+        if k not in ("groove", "transition", "tension", "break"):
+            continue
+        b0 = bar * 4
+        if b0 * spb < 1.5 or bar * 16 > song.end_slot - 4:
+            continue
+        e = song.energy.get(bar, 1)
+        if bar % rule["every"]:
+            continue
+        beats = rule.get("loud_beats", rule["beats"]) if e >= 2 else rule["beats"]
+        if level == "easy" and any(n["k"] in ("bell", "ring") and b0 - 1e-6 <= n["b"] < b0 + 8 for n in chart):
+            continue
+        for q in beats:
+            if try_add(b0 + q) and rule.get("one"):
+                break
+        if e >= 2 and k in ("groove", "transition"):
+            loud_bars.append(bar)
+    if rule["run"] and spb >= RUN_MIN_SPB:
+        every, beats = rule["run"]
+        for i, bar in enumerate(loud_bars):
+            if i % every != every - 1:
+                continue
+            for q in beats:
+                try_add(bar * 4 + q)
+    # a level always tilts more than the one below it
+    need = len(below) + 1 - sum(1 for n in chart if n["k"] in ("bell", "ring")) if below else 0
+    for bar in loud_bars + [b for b in range(song.bars) if song.kind.get(b) in ("groove", "transition") and b not in loud_bars]:
+        if need <= 0:
+            break
+        for q in (2, 1, 3):
+            if try_add(bar * 4 + q):
+                need -= 1
+                break
+    return chart, added
+
+
 def main(argv):
     cfg = json.load(open(argv[1]))
     ana = json.load(open(cfg["analysis"]))
@@ -1935,6 +2049,11 @@ def main(argv):
         sc = lambda b: song.score(min(song.n - 1, slot_of(song, b)))
         for d in DIFFS:
             charts[d] = clean(data, d, charts[d], sc)
+            if "--no-more-tilts" not in argv:
+                before = sum(1 for n in charts[d] if n["k"] in ("bell", "ring"))
+                lower = [n["b"] for n in charts[DIFFS[DIFFS.index(d) - 1]] if n["k"] in ("bell", "ring")] if d == "expert" else []
+                charts[d], k = more_tilts(song, data, d, charts[d], sc, lower)
+                print(f"  {d:7} tilts {before} -> {before + k} ({k / length * 60:+.1f}/min)")
         with open(p, "w") as f:
             json.dump(data, f, indent=1, ensure_ascii=False)
             f.write("\n")
