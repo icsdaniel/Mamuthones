@@ -195,6 +195,8 @@ judge_ok,Ok,Ok
 judge_miss,Miss,Mancato
 judge_wrong,Wrong lane,Corsia sbagliata
 judge_one_thumb,Two thumbs!,Due pollici!
+judge_stomp,Stomp!,Stomp!
+judge_ring,Ring!,Suona!
 judge_held,Held,Tenuto
 judge_let_go,Let go,Lasciato
 judge_silence,Stand still,Fermo!

@@ -1340,8 +1340,19 @@ func _exit_tree() -> void:
 ## bursts, the stand-still label, the early/late marks and the buttons.
 func _draw_street() -> void:
 	var field := field_rect()
+	# a hit's flood of light on the road, under the notes (they stay readable)
+	for sk in _strikes:
+		if str(sk[1]) == "perfect" or str(sk[1]) == "good":
+			WoodcutSkin.road_flash(self, field, WoodcutSkin.R if bool(sk[0]) else WoodcutSkin.C, _clock - float(sk[3]))
+	for st in _stomps:
+		if bool(st[1]):
+			var ag := _clock - float(st[2])
+			WoodcutSkin.road_flash(self, field, WoodcutSkin.C if ag < WoodcutSkin.FLASH_SOLID * 1.6 else WoodcutSkin.R, ag, 1.6)
 	if session != null:
 		WoodcutSkin.draw_notes(self, field)
+	for st in _stomps:
+		if bool(st[1]):
+			WoodcutSkin.stomp_blast(self, field, int(st[0]), _clock - float(st[2]))
 	for b in _bursts:
 		var pos: Vector2 = b[0]
 		WoodcutSkin.burst(self, project(pos), str(b[1]), _clock - float(b[2]), road_scale(pos.y))

@@ -63,6 +63,7 @@ var banner: Control               ## over the top of the lanes: count-in and sta
 var lanes: LaneView
 var backdrop: StreetBackdrop     ## the street picture, the fire and the swaying portraits (songs)
 var words: JudgementWords
+var verdict: Verdict             ## the big timing word over the road (every hit)
 var filter: PixelFilter           ## a lens over the whole screen (only when the World picture is off)
 var world: SubViewportContainer   ## the street, lanes and HUD drawn at one pixel per art pixel
 var world_vp: SubViewport
@@ -235,6 +236,10 @@ func build() -> void:
 	words.set_anchors_preset(Control.PRESET_FULL_RECT)
 	words.z_index = PixelFilter.Z_OVER
 	lanes.add_child(words)
+	verdict = Verdict.new()
+	verdict.set_anchors_preset(Control.PRESET_FULL_RECT)
+	verdict.z_index = PixelFilter.Z_OVER
+	lanes.add_child(verdict)
 
 	if false and world == null and not OS.has_environment("NO_LENS"):
 		filter = PixelFilter.new()
@@ -480,6 +485,7 @@ func _process(delta: float) -> void:
 		var hb := hud.get_global_transform() * Vector2(0.0, hud.frames_bottom())
 		backdrop.set_hud_bottom((backdrop.get_global_transform().affine_inverse() * hb).y)
 	_schedule(t, delta)
+	_tick_snapped(t, delta)
 	if not _no_lift:
 		conductor.set_lift(lift.tick(delta, _spb))
 	_count_in(t)
@@ -810,7 +816,10 @@ func _on_judged(note: Note, judgement: String, offset: float) -> void:
 		lanes.burst(pos, quality, side)
 	var word_key: String = JUDGE_WORDS.get(judgement, "")
 	if word_key != "":
-		words.show_word(tr(word_key), side, lanes.word_spot(lane), quality)
+		var head := ""
+		if note != null and note.is_bell() and judgement in ["perfect", "good"]:
+			head = tr("judge_ring")
+		show_verdict(_verdict_word(judgement), quality, side, head, note.t if note != null else NAN)
 	if side != "" and not is_step:
 		# Steps say their side with the step tick; the lasting timing ticks are for the bells.
 		lanes.add_offset(offset, lane if lane >= 0 else 1)
@@ -831,6 +840,36 @@ func _on_judged(note: Note, judgement: String, offset: float) -> void:
 			_bell_chain = 0
 	if judgement == "miss":
 		Sound.miss()
+	if HIT_SOUNDS and note != null and note.is_bell() and (good or soft):
+		var up := note.up
+		var q := judgement
+		_snap_sound(note.t, func() -> void: Sound.clang(up, q, _bell_chain))
+
+
+## Bells and stomps sound on the player's hit (Daniele, 2026-11-30: bells "should be heard and feel
+## rewarding in the right tempo"), the rest stays the music's lift (NOTE_SOUNDS).
+const HIT_SOUNDS := true
+var _snapped: Array = []          ## hit sounds waiting for their beat: [song time to start, Callable]
+
+
+## Plays a hit's sound so it is heard on the note's beat: a hit a little early waits for the beat,
+## one on or after it sounds at once. So an on-time bell always lands in tempo with the music.
+func _snap_sound(note_t: float, play: Callable) -> void:
+	var at := note_t - (conductor.heard_delay() if conductor != null else 0.0)
+	if conductor == null or conductor.song_time() >= at - 0.008 or at - conductor.song_time() > 0.25:
+		play.call()
+	else:
+		_snapped.append([at, play])
+
+
+func _tick_snapped(t: float, delta: float) -> void:
+	var k := 0
+	while k < _snapped.size():
+		if float(_snapped[k][0]) <= t + minf(delta, 0.05) * 0.5:
+			(_snapped[k][1] as Callable).call()
+			_snapped.remove_at(k)
+		else:
+			k += 1
 
 
 ## A step, call or hold hit on time (Perfect, Good, or a hold kept to its end): light runs up its
@@ -871,19 +910,22 @@ func note_colour(note: Note) -> Color:
 ## button (placeholders the art and sound passes replace, see handoff/stomp.md). judged has already
 ## drawn the burst and word.
 func _on_stomp(note: Note, judgement: String, _offset: float, both: bool) -> void:
-	# The stomp's sound already played on its beat (_schedule).
+	if HIT_SOUNDS:
+		_snap_sound(note.t, Sound.stomp_hit.bind(judgement, both))
 	if both:
 		_stomp_sounded = true
 		if scene.has_method("stomp"):
 			scene.stomp()
 		else:
 			scene.jolt("ring")
-		UIKit.vibrate(40)
+		UIKit.vibrate(90, 1.0)
+		show_verdict(_verdict_word(judgement), step_verdict(judgement), "", tr("judge_stomp"))
 	else:
-		words.show_word(tr("judge_one_thumb"), "", lanes.word_spot(note.lane), "early")
+		show_verdict(tr("judge_one_thumb"), "one_thumb")
 	lanes.stomp_hit(note.lane, judgement, both)
 	if both:
-		shake(7.0)
+		shake(STOMP_SHAKE)
+		knock(Vector2(0.0, 14.0))
 	if backdrop != null:
 		backdrop.kick(1.0 if both else 0.4)
 
@@ -893,7 +935,9 @@ var _shake := 0.0
 var _bell_chain := 0             ## bells rung on time in a row (Perfect or Good)
 var _knock := Vector2.ZERO       ## the screen's knock: direction * px at its strongest
 var _knock_t := 9.0              ## seconds since the knock
-const BELL_KNOCK := 6.0          ## px the screen is knocked by a Perfect bell
+const BELL_KNOCK := 4.0          ## px the screen is knocked by a Perfect bell
+const STOMP_SHAKE := 18.0        ## px the screen shakes when a stomp lands with both thumbs
+const SHAKE_FALL := 70.0         ## px a second the shake dies away
 const KNOCK_TIME := 0.18
 
 
@@ -924,7 +968,34 @@ func _tick_shake(delta: float) -> void:
 		_shake = 0.0
 		return
 	position = Vector2(sin(_clock * 71.0), cos(_clock * 53.0)) * _shake + kn
-	_shake = move_toward(_shake, 0.0, delta * 30.0)
+	_shake = move_toward(_shake, 0.0, delta * SHAKE_FALL)
+
+
+## The big verdict over the road (Verdict), centred on the road a little above the hit rings.
+func show_verdict(text: String, quality: String, side := "", head := "", note_t := NAN) -> void:
+	if verdict == null or lanes == null:
+		return
+	var f := lanes.field_rect()
+	var hy := lanes.hit_line_screen_y()
+	var cx := lanes.project(Vector2(f.size.x * 0.5, LaneSkin.hit_line_y(f))).x
+	verdict.centre = Vector2(cx, hy - maxf(130.0, f.size.y * 0.14))
+	verdict.width_max = minf(f.size.x * 0.92, 660.0)
+	verdict.show_verdict(text, quality, side, head, note_t)
+
+
+## The verdict's word for a judgement: PERFECT, GOOD, and the Ok band by its side (EARLY / LATE).
+func _verdict_word(judgement: String) -> String:
+	match judgement:
+		"early":
+			return tr("judge_early")
+		"late":
+			return tr("judge_late")
+	return tr(str(JUDGE_WORDS.get(judgement, "judge_good")))
+
+
+## A judgement as the verdict's quality (its inks).
+static func step_verdict(judgement: String) -> String:
+	return judgement if judgement in ["perfect", "good", "early", "late", "held"] else "miss"
 
 
 ## The side shown for a judgement: none on Perfect, the offset's side on Good, the band's own side on
@@ -942,7 +1013,7 @@ static func hit_side(judgement: String, offset: float) -> String:
 ## the note it was meant for.
 func _on_wrong_step(lane: int, note: Note, _offset: float) -> void:
 	lanes.mark_wrong(lane, note.lane if note != null else -1)
-	words.show_word(tr("judge_wrong"), "", lanes.word_spot(lane), "wrong")
+	show_verdict(tr("judge_wrong"), "wrong")
 
 
 ## A tap with nothing to hit: the combo breaks (Session), a red mark on the pressed button, the row

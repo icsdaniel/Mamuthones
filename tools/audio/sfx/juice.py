@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from bells import Bell, make_load, render_ring, strike_response
+from bells import Bell, body_thump, make_load, render_accent, render_ring, strike_response
 from dsp import (SR, add_at, bandpass, convolve_ir, db, fade, highpass, lowpass, make_ir, pan,
                  resonator, trim_tail, write_wav)
 from fx import frame_drum, wood_knock
@@ -200,6 +200,64 @@ def write(rel: str, x: np.ndarray, peak_db: float) -> None:
     write_wav(rel, fade(x * db(peak_db) / (np.max(np.abs(x)) + 1e-12), 0.0003, 0.05))
 
 
+# ----------------------------------------------------------------------------- hits (2026-11-30)
+
+def stomp_hit(take: int) -> np.ndarray:
+    """The two-thumb stomp (Daniele, 2026-11-30: "I'd like the stomp to be STRONG"): both feet and the
+    whole load landing as one. A deep boom falling in pitch, a frame drum hit dead centre, a wooden
+    slam, a crack of grit, and the full load of cowbells thrown down hard, spread wide."""
+    rng = np.random.default_rng([371, take])
+    out = stereo(1.3)
+    n = int(0.6 * SR)
+    t = np.arange(n) / SR
+    fr = 44.0 * (1 + 1.4 * np.exp(-t / 0.035))
+    boom = np.sin(2 * np.pi * np.cumsum(fr) / SR) * np.exp(-t / 0.22)
+    boom = np.tanh(boom * 2.2) / np.tanh(2.2)
+    add_at(out, pan(boom * 1.1, 0.0), 0)
+    add_at(out, pan(frame_drum(rng, 62, 1.6, 1.0, 0.9, 0.8), 0.0), 0)
+    add_at(out, pan(wood_knock(rng, 190, 1.2, 0.3, 1.0) * 0.8, 0.0), 0)
+    m = int(0.05 * SR)
+    add_at(out, pan(bandpass(rng.standard_normal(m), 500, 4500, 2) * np.exp(-np.arange(m) / (0.008 * SR)) * 0.7, 0.0), 0)
+    for up, p_ in ((False, -0.35), (True, 0.35)):
+        ring = render_ring("village", up, "perfect", 1 + take)
+        add_at(out, ring * 0.75 * (1.0 if not up else 0.85), int(rng.uniform(0.004, 0.012) * SR))
+    bells = make_load("village")
+    acc = render_accent("village", False, take, bells)
+    add_at(out, pan(acc * 0.8, 0.0), int(0.003 * SR))
+    return room(out, 0.9, -11, 40 + take)
+
+
+def clang(up: bool, take: int) -> np.ndarray:
+    """A bell rung on time (Daniele, 2026-11-30: "bells should be heard and feel rewarding", "a mix
+    between real clang and song's key"): the load's cowbells slammed hard, with the body's thump,
+    and a bright tuned bell on top, the root (C) on a tilt down and the fifth (G) on a tilt up, so
+    alternating tilts play a little tune with the song (Sound resamples it to the song's key)."""
+    rng = np.random.default_rng([381, int(up), take])
+    out = stereo(1.2)
+    ring = render_ring("village", up, "perfect", 1 + take)
+    add_at(out, ring * 1.0, 0)
+    bells = make_load("village")
+    acc = render_accent("village", up, take, bells)
+    add_at(out, pan(acc * 0.7, 0.0), int(0.002 * SR))
+    f = semis(C6, 7 if up else 0) / 2
+    hit = int(0.004 * SR)
+    add_at(out, pan(tone(rng, f, 1.1, 1.1, 0.42) * 0.55, -0.12), hit)
+    add_at(out, pan(tone(rng, f * 2, 0.9, 0.9, 0.3) * 0.32, 0.12), hit + int(0.003 * SR))
+    add_at(out, pan(body_thump(rng, 0.7, 92.0 if up else 78.0, 0.2), 0.0), 0)
+    return room(out, 0.8, -13, 50 + take + 3 * int(up))
+
+
+def clang_octave(take: int) -> np.ndarray:
+    """A chain of bells on time (4 and more): a high tuned bell over the clang, the octave of the
+    root (Sound plays it a fifth up on a tilt up)."""
+    rng = np.random.default_rng([391, take])
+    out = stereo(0.9)
+    add_at(out, pan(tone(rng, C6, 0.9, 1.2, 0.28) * 0.7, 0.2), 0)
+    add_at(out, pan(tone(rng, C6 * 2, 0.6, 0.8, 0.16) * 0.25, -0.2), int(0.006 * SR))
+    shake(out, rng, 0.0, 3, 0.2)
+    return room(out, 0.8, -12, 60 + take)
+
+
 def main() -> None:
     for tier in (1, 2, 3):
         write(f"juice/combo_{tier}.wav", combo(tier), -3.0)
@@ -210,6 +268,11 @@ def main() -> None:
     write("juice/fail.wav", fail(), -2.0)
     write("juice/count_tick.wav", count_tick(), -6.0)
     write("juice/new_best.wav", new_best(), -2.0)
+    for take in (1, 2):
+        write(f"juice/stomp_{take}.wav", stomp_hit(take), -1.0)
+        write(f"juice/clang_up_{take}.wav", clang(True, take), -1.0)
+        write(f"juice/clang_down_{take}.wav", clang(False, take), -1.0)
+        write(f"juice/clang_octave_{take}.wav", clang_octave(take), -3.0)
 
 
 if __name__ == "__main__":

@@ -171,13 +171,8 @@ func test_wrong_lane_marks_the_pressed_button() -> void:
 	check(lanes.marks_shown().has("wrong:0"), "a red mark on the button pressed (%s)" % str(lanes.marks_shown()))
 	check(lanes.marks_shown().has("faint:2"), "only a faint mark on the note it was meant for")
 	check(lanes.call("_button_state", 2) != "miss", "the other lane's button does not flash")
-	var words: JudgementWords = play.get("words")
-	var on_pressed := false
-	for rr in words.shown_rects():
-		var third := lanes.get_global_rect().size.x / 3.0
-		if rr.get_center().x < lanes.get_global_rect().position.x + third:
-			on_pressed = true
-	check(on_pressed and " ".join(words.shown()).contains(tr("judge_wrong")), "\"Wrong lane\" is written under the pressed lane")
+	var v: Verdict = play.get("verdict")
+	check(" ".join(v.shown()).contains(tr("judge_wrong").to_upper()), "\"Wrong lane\" is the verdict (the red mark is on the pressed button)")
 	ev = ev.duplicate()
 	ev.pressed = false
 	router._input(ev)

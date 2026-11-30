@@ -54,11 +54,8 @@ func test_a_hit_answers_in_the_same_frame() -> void:
 	check(router.is_pressed(n.lane), "the button reads as pressed")
 	check_eq(lanes.call("_button_state", n.lane), "hit", "the button flashes")
 	check((lanes.get("_bursts") as Array).size() > bursts_before, "the note bursts")
-	var words: JudgementWords = play.get("words")
-	var shown := false
-	for spot in (words.get("_spots") as Dictionary).values():
-		if (spot[1] as Label).text == tr("judge_perfect") or (spot[1] as Label).text == tr("judge_good"):
-			shown = true
+	var v: Verdict = play.get("verdict")
+	var shown := " ".join(v.shown()).contains(tr("judge_perfect").to_upper()) or " ".join(v.shown()).contains(tr("judge_good").to_upper())
 	check(shown, "the judgement word shows")
 	check(UIKit.vibrations > buzz_before, "the phone buzzes")
 	ev = ev.duplicate()
@@ -92,7 +89,7 @@ func test_early_and_late_read_differently() -> void:
 	var app: App = r[0]
 	var play: Node = r[1]
 	var s: Session = play.get("session")
-	var words: JudgementWords = play.get("words")
+	var words: Verdict = play.get("verdict")
 	var steps: Array[Note] = []
 	for n in s.notes:
 		if n.kind == Note.Kind.STEP:
@@ -106,19 +103,15 @@ func test_early_and_late_read_differently() -> void:
 	s.release(steps[0].t - 0.05, 1)
 	s.tap(steps[1].lane, steps[1].t + 0.07, 2)
 	var late := _words_text(words)
-	check(early.contains(tr("judge_hint_early")) or early.contains(tr("judge_early")), "an early hit says early (%s)" % early)
-	check(late.contains(tr("judge_hint_late")) or late.contains(tr("judge_late")), "a late hit says late (%s)" % late)
-	check(not early.contains(tr("judge_hint_late")) or early.contains(tr("judge_hint_early")), "the early hit does not read late")
+	check(early.contains(tr("judge_hint_early").to_lower()) or early.contains(tr("judge_early").to_lower()), "an early hit says early (%s)" % early)
+	check(late.contains(tr("judge_hint_late").to_lower()) or late.contains(tr("judge_late").to_lower()), "a late hit says late (%s)" % late)
+	check(not early.contains(tr("judge_hint_late").to_lower()) or early.contains(tr("judge_hint_early").to_lower()), "the early hit does not read late")
 	UIHarness.free_app(app)
 	UIHarness.restore_profile()
 
 
-func _words_text(words: JudgementWords) -> String:
-	var texts: Array[String] = []
-	for spot in (words.get("_spots") as Dictionary).values():
-		if (spot[0] as Control).modulate.a > 0.5:
-			texts.append((spot[1] as Label).text + "/" + (spot[2] as Label).text)
-	return " ".join(texts)
+func _words_text(words: Verdict) -> String:
+	return " ".join(words.shown()).to_lower()
 
 
 func test_a_touch_on_the_hit_ring_presses_its_button() -> void:

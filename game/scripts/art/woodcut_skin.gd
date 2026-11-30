@@ -253,37 +253,195 @@ static func burst(ci: CanvasItem, at: Vector2, quality: String, age: float, sc: 
 	return true
 
 
-## A bell rung on time: a red bar printed across the road at the hit line with the bell's cream
-## marks (^ rung up, v rung down), then only its cream outline, then gone. Solid inks, no fade.
+## The road under the notes lit by a hit, for a moment (drawn before the notes, so they stay
+## readable): a bell rung on time floods the road with its own ink (red for a tilt up, cream for a
+## tilt down) for two frames, then prints it in stripes for two more; a stomp floods it cream, then
+## red. Nothing with reduced motion.
+const FLASH_SOLID := 0.035
+const FLASH_STRIPES := 0.075
+
+
+static func road_flash(lv: LaneView, field: Rect2, ink: Color, age: float, k := 1.0) -> void:
+	if age > FLASH_STRIPES * k or UIKit.reduced_motion():
+		return
+	var hl := LaneSkin.hit_line_y(field)
+	var y0 := 0.0
+	var y1 := hl + _lane(field) * 0.35
+	var x0 := -field.size.x * 0.02
+	var x1 := field.size.x * 1.02
+	if age <= FLASH_SOLID * k:
+		lv.draw_colored_polygon(PackedVector2Array([lv.project(Vector2(x0, y0)), lv.project(Vector2(x1, y0)),
+			lv.project(Vector2(x1, y1)), lv.project(Vector2(x0, y1))]), ink)
+		return
+	# then stripes across the road, every other one, thinning toward the fire
+	var n := 14
+	for i in n:
+		if i % 2:
+			continue
+		var a := lerpf(y0, y1, float(i) / float(n))
+		var b := lerpf(y0, y1, float(i + 1) / float(n))
+		lv.draw_colored_polygon(PackedVector2Array([lv.project(Vector2(x0, a)), lv.project(Vector2(x1, a)),
+			lv.project(Vector2(x1, b)), lv.project(Vector2(x0, b))]), ink)
+
+
+## A pixel cowbell (the Sonazzos), its handle at the top: cream body, red band, a grey clapper.
+const COWBELL := ["...###...", "...#.#...", "..#####..", "..#####..", ".#######.", ".rrrrrrr.",
+	"#########", "#########", "#########", "....g....", "...ggg..."]
+
+
+static func cowbell(ci: CanvasItem, pivot: Vector2, px: float, angle: float) -> void:
+	px = maxf(2.0, roundf(px))
+	ci.draw_set_transform(pivot, angle, Vector2.ONE)
+	var o := Vector2(-4.5, 0.0) * px
+	for pass_ in 2:
+		for j in COWBELL.size():
+			var row: String = COWBELL[j]
+			for i in row.length():
+				var ch := row[i]
+				if ch == ".":
+					continue
+				var r := Rect2(o + Vector2(i, j) * px, Vector2(px, px))
+				if pass_ == 0:
+					ci.draw_rect(r.grow(px * 0.75), K)
+				else:
+					ci.draw_rect(r, R if ch == "r" else (G if ch == "g" else C))
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## A bell rung on time (Daniele, 2026-11-30: the old flash "felt weird, it flashes but not really"):
+## the road floods with the bell's ink (road_flash, under the notes), then the bar prints solid at the
+## hit line and rings (shivers sideways), big chevrons fly the way the phone was tilted (up the road
+## for a tilt up; slamming down onto the line for a tilt down), two sound rings open across the road
+## and two cowbells swing either side of the verdict. A chain of on-time bells adds chevron rows.
+const STRIKE_LIFE := 0.34
+
+
 static func bell_strike(lv: LaneView, field: Rect2, up: bool, quality: String, chain: int, age: float) -> bool:
-	var life := 0.24
+	if age > STRIKE_LIFE:
+		return false
+	var t := age / STRIKE_LIFE
+	var lw := _lane(field)
+	var hl := LaneSkin.hit_line_y(field)
+	var ink := R if up else C
+	var mark := C if up else K
+	var good := quality == "perfect" or quality == "good"
+	var calm := UIKit.reduced_motion()
+	# the sound rings opening across the road from the hit line
+	for k in 2:
+		var tk := t * 1.25 - 0.18 * k
+		if tk <= 0.0 or tk >= 1.0:
+			continue
+		var c := lv.project(Vector2(field.size.x * 0.5, hl))
+		var rx := field.size.x * (0.3 + 0.55 * tk)
+		var ry := rx * 0.16
+		var w := maxf(2.0, roundf(10.0 * (1.0 - tk)))
+		var ring := ellipse_pts(c, Vector2(rx, ry), 48)
+		ring.append(ring[0])
+		lv.draw_polyline(ring, K, w + 4.0)
+		lv.draw_polyline(ring, ink if k == 0 else C, w)
+	# the bar at the hit line: solid, shivering, then its outline
+	var jx := 0.0 if calm else roundf(sin(age * 140.0) * lw * 0.05 * (1.0 - t))
+	var d := lw * 0.13 * (1.0 + 0.4 * t)
+	var lt := lv.project(Vector2(-field.size.x * 0.02, hl - d)) + Vector2(jx, 0)
+	var rt := lv.project(Vector2(field.size.x * 1.02, hl - d)) + Vector2(jx, 0)
+	var rb := lv.project(Vector2(field.size.x * 1.02, hl + d)) + Vector2(jx, 0)
+	var lb := lv.project(Vector2(-field.size.x * 0.02, hl + d)) + Vector2(jx, 0)
+	var h := maxf(lb.y - lt.y, 8.0)
+	var w := maxf(3.0, roundf(h * 0.14))
+	if t < 0.6:
+		lv.draw_colored_polygon(PackedVector2Array([lt - Vector2(0, w), rt - Vector2(0, w), rb + Vector2(0, w), lb + Vector2(0, w)]), K)
+		lv.draw_colored_polygon(PackedVector2Array([lt, rt, rb, lb]), ink if good else G)
+		for lane in 3:
+			var c := lv.project(Vector2(lw * (lane + 0.5), hl)) + Vector2(jx, 0)
+			var s := h * 0.3
+			var pts := PackedVector2Array([c + Vector2(-s * 1.3, s * 0.6), c + Vector2(0, -s * 0.6), c + Vector2(s * 1.3, s * 0.6)]) if up \
+				else PackedVector2Array([c + Vector2(-s * 1.3, -s * 0.6), c + Vector2(0, s * 0.6), c + Vector2(s * 1.3, -s * 0.6)])
+			lv.draw_polyline(pts, mark, w * 1.4)
+	else:
+		lv.draw_polyline(PackedVector2Array([lt, rt, rb, lb, lt]), C, w)
+	if not good:
+		return true
+	# chevrons flying the tilt's way: rows of three, more with a chain of bells on time
+	var rows := 2 + mini(chain - 1, 3)
+	for r in rows:
+		var tr := clampf(t * 1.6 - 0.12 * r, 0.0, 1.0)
+		if tr <= 0.0 or tr >= 1.0:
+			continue
+		var e := 1.0 - pow(1.0 - tr, 2.0)
+		# up: from the line up the road; down: from up the road down onto the line
+		var y := hl - lw * (0.4 + 3.2 * e) if up else hl - lw * (3.6 - 3.2 * e)
+		for lane in 3:
+			var c := lv.project(Vector2(lw * (lane + 0.5), y))
+			var sc := lv.road_scale(y)
+			var s := lw * sc * 0.22 * (1.0 - 0.35 * tr)
+			var dir := -1.0 if up else 1.0
+			var pts := PackedVector2Array([c + Vector2(-s * 1.2, -dir * s * 0.55), c + Vector2(0, dir * s * 0.55), c + Vector2(s * 1.2, -dir * s * 0.55)])
+			var lwid := maxf(3.0, s * 0.38)
+			lv.draw_polyline(pts, K, lwid + 4.0)
+			lv.draw_polyline(pts, ink if r % 2 == 0 else C, lwid)
+	# two cowbells either side of the verdict, swinging
+	var bx := [field.size.x * 0.1, field.size.x * 0.9]
+	var by := lv.hit_line_screen_y() - lw * 1.05
+	var ang := 0.0 if calm else sin(age * 32.0) * 0.55 * (1.0 - t)
+	var px := maxf(4.0, lw * 0.05) * (1.0 + 0.25 * (1.0 - t) * float(t < 0.25))
+	for i in 2:
+		var p := Vector2(lv.project(Vector2(bx[i], hl)).x, by - (1.0 - t) * lw * 0.08)
+		cowbell(lv, p, px, ang * (1.0 if i == 0 else -1.0))
+	return true
+
+
+## A stomp landed with both thumbs (Daniele, 2026-11-30: "I'd like the stomp to be STRONG"): three
+## heavy shock rings run out across the whole road from the stomped ring, cracks split the road
+## around it and stay a moment, and grit flies high and falls back. (The road flood is road_flash.)
+static func stomp_blast(lv: LaneView, field: Rect2, lane: int, age: float) -> bool:
+	var life := 0.55
 	if age > life:
 		return false
 	var t := age / life
+	var lw := _lane(field)
 	var hl := LaneSkin.hit_line_y(field)
-	var d := _lane(field) * 0.09 * (1.0 + 0.5 * t)
-	var lt := lv.project(Vector2(-field.size.x * 0.02, hl - d))
-	var rt := lv.project(Vector2(field.size.x * 1.02, hl - d))
-	var rb := lv.project(Vector2(field.size.x * 1.02, hl + d))
-	var lb := lv.project(Vector2(-field.size.x * 0.02, hl + d))
-	var h := maxf(lb.y - lt.y, 6.0)
-	var w := maxf(2.0, roundf(h * 0.14))
-	if t < 0.55:
-		lv.draw_colored_polygon(PackedVector2Array([lt, rt, rb, lb]), K)
-		var inset := Vector2(0, w)
-		lv.draw_colored_polygon(PackedVector2Array([lt + inset, rt + inset, rb - inset, lb - inset]), R if quality != "ok" else G)
-	else:
-		var box := PackedVector2Array([lt, rt, rb, lb, lt])
-		lv.draw_polyline(box, C, w)
-	if t < 0.55:
-		for lane in 3:
-			var c := lv.project(Vector2(_lane(field) * (lane + 0.5), hl))
-			var s := h * 0.28
-			var dy := -s if up else s
-			var pts := PackedVector2Array([c + Vector2(-s * 1.3, -dy * 0.6), c + Vector2(0, dy * 0.6), c + Vector2(s * 1.3, -dy * 0.6)])
-			if up:
-				pts = PackedVector2Array([c + Vector2(-s * 1.3, s * 0.6), c + Vector2(0, -s * 0.6), c + Vector2(s * 1.3, s * 0.6)])
-			lv.draw_polyline(pts, C, w * 1.4)
+	var cx := lw * (lane + 0.5)
+	var c := lv.project(Vector2(cx, hl))
+	var sc := lv.road_scale(hl)
+	# cracks: jagged red lines out from the impact, on the road
+	if t < 0.8:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 4242 + lane
+		var wcr := maxf(2.0, roundf(6.0 * (1.0 - t / 0.8)))
+		for i in 7:
+			var a := TAU * (float(i) + 0.5) / 7.0 + rng.randf_range(-0.2, 0.2)
+			var p := Vector2(cx, hl)
+			var pts := PackedVector2Array([lv.project(p)])
+			var reach := lw * rng.randf_range(0.9, 1.6) * minf(1.0, t * 6.0)
+			for j in 4:
+				var step := reach / 4.0
+				p += Vector2(cos(a + rng.randf_range(-0.5, 0.5)) * 1.3, sin(a + rng.randf_range(-0.5, 0.5)) * 0.3) * step
+				pts.append(lv.project(p))
+			lv.draw_polyline(pts, K, wcr + 4.0)
+			lv.draw_polyline(pts, R, wcr)
+	# shock rings across the road
+	for k in 3:
+		var tk := t * 1.5 - 0.15 * k
+		if tk <= 0.0 or tk >= 1.0:
+			continue
+		var rx := lw * sc * 0.5 + field.size.x * 1.1 * (1.0 - pow(1.0 - tk, 2.0))
+		var ry := rx * 0.2
+		var wd := maxf(3.0, roundf(16.0 * (1.0 - tk)))
+		var ring := ellipse_pts(c, Vector2(rx, ry), 56)
+		ring.append(ring[0])
+		lv.draw_polyline(ring, K, wd + 6.0)
+		lv.draw_polyline(ring, C if k != 1 else R, wd)
+	# grit thrown up and falling back
+	var rng2 := RandomNumberGenerator.new()
+	rng2.seed = 99 + lane
+	for i in 22:
+		var a := -PI * rng2.randf_range(0.05, 0.95)
+		var v := rng2.randf_range(380.0, 900.0) * clampf(sc, 0.6, 1.4)
+		var tt := age
+		var p := c + Vector2(cos(a) * v * tt, sin(a) * v * tt + 2200.0 * tt * tt)
+		var sz := roundf(rng2.randf_range(6.0, 14.0) * (1.0 - t * 0.6))
+		lv.draw_rect(Rect2(p - Vector2(sz, sz) * 0.5 - Vector2(2, 2), Vector2(sz + 4, sz + 4)), K)
+		lv.draw_rect(Rect2(p - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), C if i % 3 else R)
 	return true
 
 

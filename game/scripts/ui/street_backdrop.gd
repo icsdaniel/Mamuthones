@@ -63,6 +63,9 @@ var _clock := 0.0
 var _kick := 0.0
 var _jolt_kind := ""
 var _jolt_at := -9.0
+var _ring_at := -9.0              ## _clock of the last bell rung on time or stomp (all files ring)
+var _ring_big := 1.0
+const RING_ALL := 0.22
 var _layout := Vector3.ZERO
 ## For tests: the old portraits are gone; nothing stands over the lanes.
 var _puppets: Array = []
@@ -234,10 +237,14 @@ func throw_rope() -> void:
 func stomp() -> void:
 	jolt("stomp")
 	kick(1.0)
+	_ring_at = _clock
+	_ring_big = 1.6
 
 
+## A bell rung on time: every Mamuthone's bells ring with the player's (cream strokes off their loads).
 func bell_strike(_up: bool) -> void:
-	pass
+	_ring_at = _clock
+	_ring_big = 1.0
 
 
 func rope_crack() -> void:
@@ -337,6 +344,8 @@ func step_time() -> float:
 		return 0.25
 	var spb := lanes.spb if lanes != null and lanes.spb > 0.0 else 0.5
 	var tsec := (beat - floorf(beat)) * spb
+	if _jolt_kind == "stomp" and _clock - _jolt_at < 0.14:
+		return minf(_clock - _jolt_at, 0.1)   # a stomp: every Mamuthone lands with it
 	if spb < 0.5:
 		return tsec * 0.5 / spb
 	if tsec < 0.21:
@@ -432,9 +441,15 @@ func _draw_procession(mod: Color) -> void:
 
 ## Short cream strokes flying off the bells for a moment after each landing (near files only).
 func _ring_marks(fg: Array, ts: float, mod: Color) -> void:
-	if ts > 0.14 or float(fg[5]) > 4.5 or beat <= -999.0:
-		return
+	var extra := _clock - _ring_at
+	var big := 1.0
 	var kk := 1.0 - ts / 0.14
+	if extra < RING_ALL and float(fg[5]) <= 9.0:
+		# the player's bell (or stomp): the whole procession rings with it, longer strokes
+		kk = maxf(kk if ts <= 0.14 else 0.0, 1.0 - extra / RING_ALL)
+		big = _ring_big * 1.8
+	elif ts > 0.14 or float(fg[5]) > 4.5 or beat <= -999.0:
+		return
 	var h := float(fg[2])
 	var by := float(fg[1]) - h * 0.42
 	var w := maxf(1.0, pic_scale)
@@ -442,7 +457,7 @@ func _ring_marks(fg: Array, ts: float, mod: Color) -> void:
 		var bx := float(fg[0]) + side * h * 0.43
 		for ang: float in [-0.5, 0.0, 0.5]:
 			var r0 := h * (0.06 + 0.1 * (1.0 - kk))
-			var ln := maxf(2.0, h * 0.07 * kk)
+			var ln := maxf(2.0, h * 0.07 * kk * big)
 			var a := pic_point(Vector2(bx + side * r0 * cos(ang), by + r0 * sin(ang)))
 			var e := pic_point(Vector2(bx + side * (r0 + ln) * cos(ang), by + (r0 + ln) * sin(ang)))
 			draw_line(a, e, WoodcutSkin.C * mod, w)

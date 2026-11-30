@@ -21,7 +21,7 @@ func test_early_late_only_off_perfect() -> void:
 	check_eq(script.hit_side("good", -0.05), "early", "Good early says early")
 	check_eq(script.hit_side("good", 0.05), "late", "Good late says late")
 	check_eq(script.hit_side("early", -0.1), "early", "the Ok band keeps its side")
-	check_eq(script.JUDGE_WORDS["early"], "judge_ok", "the Ok band's word is Ok, not Early")
+	check_eq(script.JUDGE_WORDS["early"], "judge_ok", "the Ok band keeps its key (the verdict says its side: EARLY / LATE)")
 	check_eq(script.JUDGE_WORDS["late"], "judge_ok", "the Ok band's word is Ok, not Late")
 	# In play: a slightly early Perfect shows no hint and leaves no tick.
 	UIHarness.fresh_profile()
@@ -29,7 +29,7 @@ func test_early_late_only_off_perfect() -> void:
 	await UIHarness.frames(tree, 3)
 	var play := app.current()
 	var s: Session = play.get("session")
-	var words: JudgementWords = play.get("words")
+	var words: Verdict = play.get("verdict")
 	var lanes: LaneView = play.get("lanes")
 	var n: Note = null
 	for m in s.notes:
