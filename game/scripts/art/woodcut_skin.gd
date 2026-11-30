@@ -341,12 +341,12 @@ static func bell_strike(lv: LaneView, field: Rect2, up: bool, quality: String, c
 		lv.draw_polyline(ring, ink if k == 0 else C, w)
 	# the bar at the hit line: solid, shivering, then its outline
 	var jx := 0.0 if calm else roundf(sin(age * 140.0) * lw * 0.05 * (1.0 - t))
-	var d := lw * 0.13 * (1.0 + 0.4 * t)
+	var d := lw * 0.035 * (1.0 + 0.4 * t)
 	var lt := lv.project(Vector2(-field.size.x * 0.02, hl - d)) + Vector2(jx, 0)
 	var rt := lv.project(Vector2(field.size.x * 1.02, hl - d)) + Vector2(jx, 0)
 	var rb := lv.project(Vector2(field.size.x * 1.02, hl + d)) + Vector2(jx, 0)
 	var lb := lv.project(Vector2(-field.size.x * 0.02, hl + d)) + Vector2(jx, 0)
-	var h := maxf(lb.y - lt.y, 8.0)
+	var h := clampf(lb.y - lt.y, 14.0, 46.0)
 	var w := maxf(3.0, roundf(h * 0.14))
 	if t < 0.6:
 		lv.draw_colored_polygon(PackedVector2Array([lt - Vector2(0, w), rt - Vector2(0, w), rb + Vector2(0, w), lb + Vector2(0, w)]), K)
@@ -380,8 +380,8 @@ static func bell_strike(lv: LaneView, field: Rect2, up: bool, quality: String, c
 			lv.draw_polyline(pts, K, lwid + 4.0)
 			lv.draw_polyline(pts, ink if r % 2 == 0 else C, lwid)
 	# two cowbells either side of the verdict, swinging
-	var bx := [field.size.x * 0.1, field.size.x * 0.9]
-	var by := lv.hit_line_screen_y() - lw * 1.05
+	var bx := [field.size.x * 0.07, field.size.x * 0.93]
+	var by := lv.hit_line_screen_y() - lw * 1.55
 	var ang := 0.0 if calm else sin(age * 32.0) * 0.55 * (1.0 - t)
 	var px := maxf(4.0, lw * 0.05) * (1.0 + 0.25 * (1.0 - t) * float(t < 0.25))
 	for i in 2:

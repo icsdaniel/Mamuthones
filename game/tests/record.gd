@@ -43,6 +43,8 @@ func _init() -> void:
 			start.to_beat = float(x.substr(5)) + 64.0
 		elif x.begins_with("miss="):
 			start.miss_rate = float(x.substr(5))
+		elif x == "nomusic":
+			profile.set_setting("music_volume", 0.0)   # hear only the hit sounds (checking them)
 		elif x == "knocks":
 			profile.set_setting("step_knocks", true)
 	_app.set("start_args", start)
