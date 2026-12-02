@@ -6,161 +6,80 @@ extends Screen
 
 
 var _play: Button
+var sheet: PxSheet
 
 
-const SHEET := Color("#efe6d2")
-const K := Color("#141014")
-const R := Color("#c8352a")
-const G := Color("#c9bba0")
-const MENU_H := 520.0           ## the cream sheet's least height (base px)
+const K := PxSheet.K
+const C := PxSheet.C
+const R := PxSheet.R
+const G := PxSheet.G
+const PIC_ROWS := 87.0          ## the picture strip, in cells (174 art px)
 
 
-## "Controluce" (Daniele's main menu, rounds 1-23 on the review page): the Mamuthone's black mask
-## close up, lit from behind by the bonfire, bobbing on the beat, the logo under it; below, a cream
-## sheet with the red Continue plate, Story and Songs, and Learn and the gear.
+## "Controluce" (Daniele's main menu, review page rounds 1-23), all of it on the low-res grid like the
+## agreed r23 mockup (tools/art/menu_alt/render_c.py draw_front_lo) and the play screen (Daniele,
+## 2026-12-02): the Mamuthone's black mask lit from behind by the bonfire and the logo, then the
+## cream sheet: the red Continue plate naming the next stop, Story and Songs, and Learn and the gear.
 func build() -> void:
-	var next_id := Progression.next_stop()
-	var next_song := SongLibrary.get_song(next_id)
-	var safe := UIKit.safe_margins(self)
-	var bg := ColorRect.new()
-	bg.color = K
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
-
-	var root := VBoxContainer.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("separation", 0)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(root)
-
-	var top := TitleArt.new()
-	top.name = "Top"
-	top.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	top.custom_minimum_size.y = 300
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(top)
+	Sound.stop_ambience()   # no background loops (Daniele, 2026-10-15)
+	sheet = PxSheet.new()
+	sheet.name = "Sheet"
+	add_child(sheet)
+	sheet.add_picture(Vector2.ZERO)
 	var logo := Control.new()      # tests look for the logo: it is drawn in the picture
 	logo.name = "Logo"
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(logo)
-	Sound.stop_ambience()   # no background loops (Daniele, 2026-10-15)
+	sheet.add_child(logo)
+	var sy := PIC_ROWS
+	sheet.cream_from = sy
 
-	# ---- the cream sheet
-	var sheet := PanelContainer.new()
-	sheet.name = "Sheet"
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = SHEET
-	sb.border_color = K
-	sb.border_width_top = 8
-	sheet.add_theme_stylebox_override("panel", sb)
-	sheet.custom_minimum_size.y = MENU_H + safe.w
-	root.add_child(sheet)
-	var margin := MarginContainer.new()
-	margin.name = "Menu"
-	margin.add_theme_constant_override("margin_left", int(UIKit.GUTTER + safe.x))
-	margin.add_theme_constant_override("margin_right", int(UIKit.GUTTER + safe.z))
-	margin.add_theme_constant_override("margin_top", 36)
-	margin.add_theme_constant_override("margin_bottom", int(24 + safe.w))
-	sheet.add_child(margin)
-	var center := CenterWidth.new()
-	center.max_width = UIKit.COLUMN_MAX
-	margin.add_child(center)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 24)
-	center.add_child(box)
-
-	_play = UIKit.button("", _play_next, UIKit.PRIMARY)
-	_play.name = "PlayNext"
-	_play.text = tr("title_continue") % UIKit.song_title(next_song) if next_song != null else tr("title_procession")
+	# ---- the red plate: what to do next
+	var kicker := tr("title_kicker_continue")
+	var big := ""
+	var name_text := ""
+	var next_song := SongLibrary.get_song(Progression.next_stop())
 	if lessons_first():
-		_play.text = tr("title_learn")
-	_play.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_play.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_play.custom_minimum_size.y = 168
-	_block(_play, R, Color("#efe6d2"), PxType.LINE * 4)
-	box.add_child(_play)
+		kicker = tr("title_kicker_new")
+		big = tr("title_learn_big")
+		name_text = tr("title_learn_sub")
+	elif next_song != null:
+		big = tr("stop_n") % next_song.stop
+		name_text = UIKit.song_title(next_song)
+	else:
+		big = tr("title_story")
+		name_text = tr("title_procession")
+	var pw := 64.0
+	var face := "f5" if sheet.text_width(big, "f5") <= pw - 15 else "f3"
+	var names := sheet.wrap(name_text, "f3", int(pw - 6))
+	var ph := 19.0 + 6.0 * names.size()
+	var content := [PxSheet.line(kicker, Vector2(3, 3), C), PxSheet.line(big, Vector2(3, 9), C, face)]
+	for i in names.size():
+		content.append(PxSheet.line(names[i], Vector2(3, 18 + 6 * i), C))
+	content.append(PxSheet.icon(PxSheet.ICON_PLAY, Vector2(pw - 9, 9), C))
+	var y := sy + 5.0
+	_play = sheet.add_plate("PlayNext", Rect2(2, y, pw, ph), R, content, _play_next)
+	_play.tooltip_text = "%s %s %s" % [kicker, big, name_text]
 
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 24)
-	grid.add_theme_constant_override("v_separation", 24)
-	box.add_child(grid)
-	for item in [
-		["StoryMap", "title_story", func() -> void: app.open("story")],
-		["FreePlay", "title_free", func() -> void: app.open("free_play")],
-	]:
-		var b := UIKit.button(tr(item[1]), item[2])
-		b.name = item[0]
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size.y = UIKit.TOUCH
-		_block(b, G, K, PxType.LINE * 3)
-		grid.add_child(b)
+	# ---- Story and Songs
+	y += ph + 5.0
+	var bw := 30.0
+	var bh := 13.0
+	for i in 2:
+		var item: Array = [["StoryMap", "title_story", func() -> void: app.open("story")],
+			["FreePlay", "title_songs", func() -> void: app.open("free_play")]][i]
+		var label := tr(item[1])
+		sheet.add_plate(item[0], Rect2(2 + i * (bw + 4), y, bw, bh), G,
+			[PxSheet.line(label, Vector2(bw * 0.5, 4), K, "f3", 1)], item[2])
 
-	var rule := ColorRect.new()
-	rule.color = Color("#4a3c38")
-	rule.custom_minimum_size.y = 4
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(rule)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 24)
-	box.add_child(row)
-	for item in [
-		["Tutorial", "title_tutorial", func() -> void: app.open("tutorial"), true],
-		["Settings", "title_settings", func() -> void: app.open("settings"), false],
-	]:
-		var b := UIKit.button(tr(item[1]), item[2])
-		b.name = item[0]
-		b.custom_minimum_size = Vector2(UIKit.TOUCH, UIKit.TOUCH)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT if item[3] else HORIZONTAL_ALIGNMENT_RIGHT
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
-			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-		for c in ["font_color", "font_hover_color", "font_focus_color"]:
-			b.add_theme_color_override(c, K)
-		b.add_theme_color_override("font_pressed_color", R)
-		b.add_theme_color_override("font_hover_pressed_color", R)
-		row.add_child(b)
-
-
-## A hard-shadow block on the sheet (the Controluce plates): `fill` in a black outline, its shadow
-## straight down; pressed it sinks onto its shadow.
-func _block(b: Button, fill: Color, ink: Color, font_size: int) -> void:
-	for st in ["normal", "hover", "focus", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = fill
-		sb.border_color = K
-		sb.set_border_width_all(4)
-		sb.shadow_color = K
-		sb.shadow_size = 0
-		sb.shadow_offset = Vector2(0, 12)
-		sb.expand_margin_bottom = 0
-		sb.anti_aliasing = false
-		sb.content_margin_left = 28
-		sb.content_margin_right = 28
-		sb.content_margin_top = 12
-		sb.content_margin_bottom = 12
-		b.add_theme_stylebox_override(st, sb)
-		if st == "focus":
-			var f := StyleBoxEmpty.new()
-			b.add_theme_stylebox_override(st, f)
-	for st in ["pressed", "hover_pressed"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = fill
-		sb.border_color = K
-		sb.set_border_width_all(4)
-		sb.anti_aliasing = false
-		sb.content_margin_left = 28
-		sb.content_margin_right = 28
-		sb.content_margin_top = 24
-		sb.content_margin_bottom = 0
-		b.add_theme_stylebox_override(st, sb)
-	for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(c, ink)
-	b.add_theme_font_size_override("font_size", font_size)
-	b.draw.connect(func() -> void:
-		if not b.button_pressed:
-			b.draw_rect(Rect2(0, b.size.y, b.size.x, 12), K))
+	# ---- the small row: Learn, and the gear for Settings
+	y += bh + 7.0
+	sheet.add_rule(y - 3.0, 2.0, 66.0)
+	sheet.add_tap("Tutorial", Rect2(1, y - 2.0, 34, 11),
+		[PxSheet.icon(PxSheet.ICON_LEARN, Vector2(2, 2), K), PxSheet.line(tr("title_learn_short"), Vector2(9, 2), K)],
+		func() -> void: app.open("tutorial"))
+	sheet.add_tap("Settings", Rect2(54.5, y - 2.0, 12, 11),
+		[PxSheet.icon(PxSheet.ICON_GEAR, Vector2(5, 2), K)], func() -> void: app.open("settings"))
+	sheet.fit(y + 9.0)
 
 
 ## A new player's red banner leads to the lessons, not straight into a song with hearts (outside
