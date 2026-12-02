@@ -237,6 +237,7 @@ func build() -> void:
 	words.z_index = PixelFilter.Z_OVER
 	lanes.add_child(words)
 	verdict = Verdict.new()
+	verdict.name = "Verdict"
 	verdict.set_anchors_preset(Control.PRESET_FULL_RECT)
 	verdict.z_index = PixelFilter.Z_OVER
 	lanes.add_child(verdict)
