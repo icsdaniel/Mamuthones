@@ -23,6 +23,24 @@ POSES = [i / 48 for i in range(10)] + [0.21 + i * (0.29 / 9) for i in range(9)]
 PAGE = 2048
 
 
+
+# The pages are saved as one grey channel holding each pixel's ink (StreetBackdrop.INDEX_SHADER turns
+# it back into the colour): a quarter of the memory of RGBA, the same pixels on screen.
+# 0 = clear, then K, R, G, C at INK_STEP apart; 255 is kept for drawing without a picture (lines).
+INKS = [(20, 16, 20), (200, 53, 42), (201, 187, 160), (239, 230, 210)]
+INK_STEP = 51
+
+
+def ink_index(rgba):
+    out = np.zeros(rgba.shape[:2], np.uint8)
+    seen = rgba[..., 3] > 0
+    for k, c in enumerate(INKS):
+        hit = seen & (rgba[..., 0] == c[0]) & (rgba[..., 1] == c[1]) & (rgba[..., 2] == c[2])
+        out[hit] = (k + 1) * INK_STEP
+        seen &= ~hit
+    assert not seen.any(), 'a figure pixel is not one of the four inks'
+    return out
+
 def heights():
     R = CFG['rows']
     lo = int(round(R['scale'] / R['zmax'])) - 1
@@ -87,7 +105,7 @@ def main(out):
     for i, p in enumerate(pages):
         used = np.nonzero(p[..., 3].any(1))[0]
         p = p[:max(used.max() + 1, 1)] if len(used) else p[:1]
-        Image.fromarray(p, 'RGBA').save(os.path.join(out, 'figs_%d.png' % i))
+        Image.fromarray(ink_index(p), 'L').save(os.path.join(out, 'figs_%d.png' % i))
     R = dict(CFG['rows'])
     s = Scene(CFG)
     meta = dict(S=S, seeds=SEEDS, poses=POSES, heights=[lo, hi], rows=R,
