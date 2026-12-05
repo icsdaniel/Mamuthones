@@ -1118,7 +1118,7 @@ def g1():
 
 
 
-def g2():
+def g2(redraw_bell=True):
     """Reviewer pass on g1: a clear bell (dome, cream highlight, rim, black mouth, clapper, strap), the
     fleece and flame specks merged or cleared, three sparks left in the sky."""
     a = g1()
@@ -1140,6 +1140,8 @@ def g2():
     sparks.sort(reverse=True)
     for _, i in sparks[3:]:
         a[lab == i] = K
+    if not redraw_bell:
+        return a
     # the bell
     a[44:63, 28:43] = np.where(np.isin(a[44:63, 28:43], [G, C]), K, a[44:63, 28:43])
     a[45:49, 34:37] = B
@@ -1178,6 +1180,20 @@ def g3():
     a[14, 23:34] = C
     a[15, 23:34] = np.where(a[15, 23:34] == B, G, a[15, 23:34])
     return a
+
+
+
+
+def g4():
+    """g1 with only the specks and sparks cleared: the bell and the brow as painted (Daniele: "why did
+    you change the bell so much")."""
+    a = g1()
+    b = g2(redraw_bell=False)
+    yy = np.arange(64)[:, None]
+    xx = np.arange(64)[None, :]
+    bell = (yy >= 46) & (yy <= 62) & (xx >= 27) & (xx <= 43)
+    b[bell] = a[bell]
+    return b
 
 
 def main(outdir, names):
