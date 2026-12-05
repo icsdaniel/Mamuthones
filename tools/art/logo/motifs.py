@@ -120,6 +120,9 @@ GLYPHS = {
     # for the crossbar, and the red clapper between the legs
     "a": ["..###..", "..#k#..", ".#####.", ".#g###.", ".#g###.", ".#g###.", "##g####", "##g####",
           "##g####", "##g####", "#######", "ggggggg", "kk###kk", "..###.."],
+    # round 3: the bell A nine cells wide, so the word fills the screen's width
+    "b": ["...###...", "...#k#...", "..#####..", ".##g####.", ".##g####.", ".##g####.", ".##g####.",
+          "##g######", "##g######", "##g######", "#########", "ggggggggg", "kkk###kkk", "...###..."],
     # round 1's bell A (a bell with legs), kept for the record
     "a1": ["..###..", ".#kkk#.", ".#####.", ".#g###.", ".#g###.", "##g####", "##g####", "ggggggg",
            "##kkk##", "##krk##", "##.r.##", "##...##"],

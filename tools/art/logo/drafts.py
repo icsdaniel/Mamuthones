@@ -37,14 +37,15 @@ def keyline(cv, ink, fill_bg):
 
 # ------------------------------------------------------------------ wordmarks
 def word_mask(word, gap=1):
-    w = len(word) * M.GW + (len(word) - 1) * gap
+    widths = [len(M.GLYPHS[ch][0]) for ch in word]
+    w = sum(widths) + (len(word) - 1) * gap
     hmax = max(len(M.GLYPHS[ch]) for ch in word)
     m = np.zeros((hmax, w), bool)
     red = np.zeros_like(m)
     gray = np.zeros_like(m)
     word_mask.black = np.zeros_like(m)
     for i, ch in enumerate(word):
-        x = i * (M.GW + gap)
+        x = sum(widths[:i]) + i * gap
         top = hmax - len(M.GLYPHS[ch])
         for y0, row in enumerate(M.GLYPHS[ch]):
             y = y0 + top
@@ -133,6 +134,44 @@ def logo_block(word="SONAZZOS"):
     return cv
 
 
+def logo_band(word="SONAZZOS", width=68):
+    """Round 3 (Daniele, 2026-12-05: "fit the logo in the whole horizontal space"): L4's red block as a
+    band running off both screen edges, the letters spread over the whole width (the bell A nine cells
+    wide), a black edge and drop shadow above and below only."""
+    m, red = word_mask(word)
+    gray, black = word_mask.gray, word_mask.black
+    h, w = m.shape
+    rise = h - M.GH
+    py = 2
+    bh = M.GH + 2 * py
+    top = rise - py + 1
+    cv = np.full((top + bh + 2, width), NONE, np.uint8)
+    cv[top:top + bh + 2] = K                     # edges + shadow under
+    cv[top + 1:top + bh - 1] = R
+    rng = np.random.default_rng(7)
+    for x in range(1, width - 1):
+        if rng.random() < 0.18:
+            cv[top + 1, x] = K
+        if rng.random() < 0.18:
+            cv[top + bh - 2, x] = K
+    px = (width - w) // 2
+    ly = top + py - rise + 1
+    mm = np.zeros(cv.shape, bool)
+    mm[ly:ly + h, px:px + w] = m
+    above = mm.copy()
+    above[top + 1:] = False
+    cv[dilate(above, 1) & (cv == NONE)] = K
+    sh = np.zeros_like(mm)
+    sh[1:, 1:] = mm[:-1, :-1]
+    cv[sh & ~mm & (np.arange(cv.shape[0])[:, None] > top)] = K
+    cv[mm] = C
+    for src, ink in [(gray, G), (black, K), (red, R)]:
+        q = np.zeros(cv.shape, bool)
+        q[ly:ly + h, px:px + w] = src
+        cv[q] = ink
+    return cv
+
+
 SMALL_BELL = M.grid("""
 ..KKKKK..
 ..KCCCK..
@@ -172,6 +211,7 @@ LOGOS = {
     "L2_block": ("Carved block", logo_block),
     "L3_harness": ("Bell strap", logo_harness),
     "L4_block_bell": ("Carved block with the bell A", lambda: logo_block("SONaZZOS")),
+    "L5_band": ("Full-width band with the big bell A", lambda: logo_band("SONbZZOS")),
 }
 
 
