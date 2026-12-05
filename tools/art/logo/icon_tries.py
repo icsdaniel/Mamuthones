@@ -1106,6 +1106,80 @@ def t23():
     return lone_clean(a)
 
 
+
+
+def g1():
+    """Daniele's ChatGPT painting (sources/chatgpt_icon_painted.png, 2026-12-05) snapped to the five
+    inks on 64 x 64 cells (snap_icon.py), lone light specks cleaned."""
+    import snap_icon
+    a = snap_icon.snap(os.path.join(HERE, "sources", "chatgpt_icon_painted.png"), 64)
+    return lone_clean(a)
+
+
+
+
+def g2():
+    """Reviewer pass on g1: a clear bell (dome, cream highlight, rim, black mouth, clapper, strap), the
+    fleece and flame specks merged or cleared, three sparks left in the sky."""
+    a = g1()
+    yy, xx = np.mgrid[0:64, 0:64]
+    # specks: light components of 1-2 cells in the lower half go black
+    for ink in (C, G):
+        lab, n = components(a == ink)
+        for i in range(1, n + 1):
+            m = lab == i
+            if m.sum() <= 2 and yy[m].min() >= 38:
+                a[m] = K
+    # sparks: keep the three biggest red specks in the upper right sky
+    lab, n = components(a == R)
+    sparks = []
+    for i in range(1, n + 1):
+        m = lab == i
+        if m.sum() <= 4 and xx[m].min() >= 44 and yy[m].max() < 30:
+            sparks.append((m.sum(), i))
+    sparks.sort(reverse=True)
+    for _, i in sparks[3:]:
+        a[lab == i] = K
+    # the bell
+    a[44:63, 28:43] = np.where(np.isin(a[44:63, 28:43], [G, C]), K, a[44:63, 28:43])
+    a[45:49, 34:37] = B
+    poly_fill(a, [(32, 48), (38, 48), (41, 57), (29, 57)], K)
+    poly_fill(a, [(33, 49), (37, 49), (40, 56), (30, 56)], G)
+    line(a, [(32, 50), (31, 55)], C)
+    line(a, [(33, 49), (36, 49)], C)
+    a[49:57, 40] = np.where(a[49:57, 40] == G, R, a[49:57, 40])
+    a[57, 29:42] = C
+    a[58, 28:43] = K
+    a[59:61, 34:36] = G
+    a[61, 33:37] = K
+    return a
+
+
+
+
+def g3():
+    """Reviewer pass on g2: a bigger cowbell (16 wide, boxy with a flared rim, brown shadow on its left,
+    firelight on its right, a 2-row mouth, a 2x2 clapper), a continuous brow with a grey under-edge."""
+    a = g2()
+    a[44:63, 26:45] = np.where(np.isin(a[44:63, 26:45], [G, C, B]) & (np.arange(44, 63)[:, None] >= 46), K, a[44:63, 26:45])
+    a[44:47, 33:37] = B
+    a[44, 33:37] = K
+    poly_fill(a, [(29, 46), (41, 46), (44, 57), (26, 57)], K)
+    poly_fill(a, [(30, 47), (40, 47), (43, 56), (27, 56)], G)
+    poly_fill(a, [(30, 47), (32, 47), (30, 56), (27, 56)], B)          # shadow side
+    line(a, [(33, 48), (32, 55)], C)                                    # highlight
+    line(a, [(33, 47), (38, 47)], C)
+    line(a, [(41, 48), (43, 56)], R)                                    # firelight edge
+    a[57, 26:45] = C
+    a[58:60, 25:46] = K
+    a[60:62, 34:36] = G
+    a[62, 33:37] = K
+    # brow: one continuous cream line with a grey under-edge
+    a[14, 23:34] = C
+    a[15, 23:34] = np.where(a[15, 23:34] == B, G, a[15, 23:34])
+    return a
+
+
 def main(outdir, names):
     os.makedirs(outdir, exist_ok=True)
     ref = menu_cells()
