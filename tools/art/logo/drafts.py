@@ -95,32 +95,40 @@ def logo_bell_o():
 
 
 def logo_block(word="SONAZZOS"):
-    """The word cut out of a red block, like a lino print: cream letters, a black cut shadow."""
+    """The word cut out of a red block, like a lino print: cream letters, a black cut shadow. A bell
+    glyph taller than the letters stands up out of the block's top edge."""
     m, red = word_mask(word)
     gray = word_mask.gray
     black = word_mask.black
     h, w = m.shape
+    rise = h - M.GH
     px, py = 1, 2
-    bw, bh = w + 2 * px, h + 2 * py
-    cv = np.full((bh + 3, bw + 2), NONE, np.uint8)
-    cv[1:bh + 1, 0:bw] = K                       # outline
-    cv[3:bh + 3, 2:bw + 2] = K                   # drop shadow
-    cv[2:bh, 1:bw - 1] = R
+    bw, bh = w + 2 * px, M.GH + 2 * py
+    top = max(0, rise - py) + 1                  # the block's outline row
+    cv = np.full((top + bh + 3, bw + 2), NONE, np.uint8)
+    cv[top:top + bh, 0:bw] = K                   # outline
+    cv[top + 2:top + bh + 2, 2:bw + 2] = K       # drop shadow
+    cv[top + 1:top + bh - 1, 1:bw - 1] = R
     rng = np.random.default_rng(7)               # gouge nicks along the block's edges
     for x in range(3, bw - 3):
         if rng.random() < 0.18:
-            cv[2, x] = K
+            cv[top + 1, x] = K
         if rng.random() < 0.18:
-            cv[bh - 1, x] = K
+            cv[top + bh - 2, x] = K
+    ly = top + py - rise + 1                     # the letters' mask top (a bell pokes above)
     mm = np.zeros(cv.shape, bool)
-    mm[1 + py:1 + py + h, px:px + w] = m
+    mm[ly:ly + h, px:px + w] = m
+    above = mm.copy()
+    above[top + 1:] = False
+    ring = dilate(above, 1) & (cv == NONE)
+    cv[ring] = K
     sh = np.zeros_like(mm)
     sh[1:, 1:] = mm[:-1, :-1]
-    cv[sh & ~mm] = K
+    cv[sh & ~mm & (np.arange(cv.shape[0])[:, None] > top)] = K
     cv[mm] = C
     for src, ink in [(gray, G), (black, K), (red, R)]:
         q = np.zeros(cv.shape, bool)
-        q[1 + py:1 + py + h, px:px + w] = src
+        q[ly:ly + h, px:px + w] = src
         cv[q] = ink
     return cv
 
@@ -209,6 +217,14 @@ def sound_marks(cv, ink):
     return cv
 
 
+def mamuthone_icon():
+    """Round 2 (Daniele, 2026-12-05): the main menu's Mamuthone shrunk to 32 cells (half the menu's
+    cells), then cleaned by hand: icon_mamuthone.txt, one ink letter per cell."""
+    ink = {"K": K, "C": C, "R": R, "G": G, "B": B}
+    rows = open(os.path.join(HERE, "icon_mamuthone.txt")).read().split()
+    return np.array([[ink[c] for c in r] for r in rows], np.uint8)
+
+
 def icons():
     out = {}
     mb = np.full((32, 32), NONE, np.uint8)
@@ -227,6 +243,7 @@ def icons():
     out["I3_bell_paper"] = ("Red bell on paper", sound_marks(rb, K))
     import controluce_icon
     out["I4_controluce"] = ("The title's mask against the fire", controluce_icon.draw())
+    out["I5_menu_mamuthone"] = ("The main menu's Mamuthone, shrunk and cleaned", mamuthone_icon())
     return out
 
 
@@ -297,7 +314,7 @@ def home_screen(icon_list, outdir):
     for i in range(H):
         g.line([(0, i), (W, i)], fill=(0x2b + i // 20, 0x3a + i // 30, 0x55 - i // 40))
     sz = 180
-    gap = (W - 4 * sz) // 5
+    gap = (W - len(icon_list) * sz) // (len(icon_list) + 1)
     for i, (name, label, ic) in enumerate(icon_list):
         im = to_img(ic, 32).resize((sz, sz), Image.LANCZOS)
         x = gap + i * (sz + gap)
@@ -329,6 +346,8 @@ def main(outdir):
         icon_sheet(name, label, ic, outdir)
         lst.append((name, label, ic))
     home_screen(lst, outdir)
+    os.rename(os.path.join(outdir, "home_screen.png"), os.path.join(outdir, "home_screen_all.png"))
+    home_screen([x for x in lst if x[0].startswith(("I4", "I5"))], outdir)
 
 
 if __name__ == "__main__":

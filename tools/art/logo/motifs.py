@@ -118,7 +118,10 @@ GLYPHS = {
     "Z": ["#######", "#######", "....###", "...###.", "..###..", ".###...", "###....", "##.....", "#######", "#######"],
     # the A as a sonazzo standing two cells taller: a loop, shoulders, a lit side (g), the mouth's rim
     # for the crossbar, and the red clapper between the legs
-    "a": ["..###..", ".#kkk#.", ".#####.", ".#g###.", ".#g###.", "##g####", "##g####", "ggggggg",
-          "##kkk##", "##krk##", "##.r.##", "##...##"],
+    "a": ["..###..", "..#k#..", ".#####.", ".#g###.", ".#g###.", ".#g###.", "##g####", "##g####",
+          "##g####", "##g####", "#######", "ggggggg", "kk###kk", "..###.."],
+    # round 1's bell A (a bell with legs), kept for the record
+    "a1": ["..###..", ".#kkk#.", ".#####.", ".#g###.", ".#g###.", "##g####", "##g####", "ggggggg",
+           "##kkk##", "##krk##", "##.r.##", "##...##"],
 }
 GW, GH = 7, 10
