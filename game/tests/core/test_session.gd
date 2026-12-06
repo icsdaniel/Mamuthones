@@ -1128,3 +1128,45 @@ func test_a_wrong_step_with_its_note_still_hit_loses_no_note() -> void:
 	check_eq(s.lost_notes(), 0, "no note was lost")
 	check_eq(s.max_combo, 4, "the longest combo counts the hits after it")
 	check_eq(s.grade(), "S+", "every note hit perfectly is not capped")
+
+
+## Coming back after a slip (Daniele, 2026-12-06: "the moment I slip one note it's the worst to come
+## back"): the next on-time tap takes the next note, not the missed one, and costs nothing else.
+func test_slip_recovery_takes_the_next_note() -> void:
+	# Sixteenths 150 ms apart on one lane (100 bpm): skip one, hit the next dead on.
+	var chart := []
+	for i in 8:
+		chart.append({"b": i * 0.25, "k": "step", "lane": 1})
+	var sd := SongData.from_dict({"id": "t", "bpm": 100, "offset": 1.0, "charts": {"expert": chart}})
+	var s := Session.new(sd, "expert")
+	var n := s.notes
+	s.tap(1, n[0].t, 0)
+	s.update(n[1].t + 0.1)                      # note 1 skipped, still inside its late window
+	var r := s.tap(1, n[2].t + 0.005, 0)
+	check(r.note == n[2], "the on-time tap takes the note it was aimed at")
+	check_eq(r.judgement, "perfect", "and it is a Perfect, not a late hit on the skipped note")
+	check_eq(n[1].judgement, "miss", "the skipped note is missed at once")
+	for i in range(3, 8):
+		s.tap(1, n[i].t, 0)
+		s.update(n[i].t)
+	check_eq(s.stats.miss, 1, "one slip, one miss")
+	check_eq(s.combo, 6, "the combo builds again from the next note")
+	# Played 50 ms late all through, every note still reads as its own late Good (note-lock kept).
+	var late := Session.new(sd, "expert")
+	for m in late.notes.duplicate():
+		late.tap(1, m.t + 0.05, 0)
+		late.update(m.t + 0.05)
+	check_eq(late.stats.good, 8, "a steadily late player is not pushed onto the next note")
+
+
+## A slip's late tap that took the next note early: the player's own tap on that note a moment later
+## is a second tap on it, free, not a stray or a wrong step.
+func test_second_tap_on_a_played_note_is_free() -> void:
+	var s := Session.new(make([{"b": 0, "k": "step", "lane": 0}, {"b": 0.5, "k": "step", "lane": 0}, {"b": 0.5, "k": "step", "lane": 2}]), "easy")
+	s.update(_bt(0) + 0.14)
+	check_eq(s.stats.miss, 1, "the first note was missed")
+	var r := s.tap(0, _bt(0.5) - 0.1, 1)       # the late thumb, nearer the next note
+	check(r.note == s.notes[1], "the late thumb takes the next note")
+	var again := s.tap(0, _bt(0.5) + 0.01, 2)  # the player's own tap for it
+	check_eq(again.judgement, "", "the second tap is free")
+	check_eq(s.stats.stray + s.stats.wrong, 0, "no stray and no wrong step, though lane 2 is due")

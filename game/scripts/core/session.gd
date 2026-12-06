@@ -41,8 +41,11 @@ extends RefCounted
 ## struggling, not mashing, and is never locked. Nor does the lock fall when a lane note is due
 ## before it would end: it only stops mashing where it costs no notes. Taps while locked judge nothing (judgement "locked").
 ##
-## Matching uses note-lock: an input goes to the EARLIEST open note whose window contains it, so a
-## late player in a fast stream reads as late instead of drifting onto the next note.
+## Matching (see _find_lane_note): the earliest open note of the lane whose window holds the input,
+## unless that one would only be an Ok and a later note is nearer (2026-12-06). Playing a note misses
+## the lane's open notes before it at once, and a tap nearer to an already judged note belongs to
+## that one, so after a slip the next tap is not read as a late hit on the missed note and the game
+## never runs one note behind the player.
 
 signal judged(note: Note, judgement: String, offset: float)
 signal unison_changed(level: int)
@@ -482,6 +485,7 @@ func tap(lane: int, t: float, touch_id: int = 0) -> Dictionary:
 	if n != null and slam and lane != 1 and _bell_nearer(n, t):
 		n = null   # in slam an outer press nearer a due bell is a bell press
 	if n != null:
+		_miss_passed(n, t)
 		res.note = n
 		var off := t - n.t
 		res.offset = off
@@ -522,7 +526,7 @@ func tap(lane: int, t: float, touch_id: int = 0) -> Dictionary:
 		# A tap with neither breaks the combo as a stray (a press a little early for the lane's own
 		# coming note is neither).
 		var other := _find_other_lane_note(lane, t)
-		if _own_note_near(lane, t) != null or t - _missed_at[clampi(lane, 0, 2)] <= MISS_FOLLOW:
+		if _own_note_near(lane, t) != null or _late_for_miss(lane, t) or _played_near(lane, t):
 			pass   # (the second: a late thumb after a miss is already paid for)
 		elif other != null:
 			_wrong(other, t, t - other.t, WRONG_DROP)
@@ -748,6 +752,32 @@ func _timeout(n: Note) -> float:
 	return win_touch.z
 
 
+# A tap up to MISS_FOLLOW after a missed note of its lane, and nearer to it than to the lane's next
+# open note, is that note's late thumb: already paid for, it costs nothing more.
+func _late_for_miss(lane: int, t: float) -> bool:
+	var at := _missed_at[clampi(lane, 0, 2)]
+	if t - at > MISS_FOLLOW:
+		return false
+	var nxt := _lane_note_within(lane, t, -1, MISS_FOLLOW, 0.0)
+	return nxt == null or absf(t - at) < absf(t - nxt.t)
+
+
+# A note of this lane already played within the Early/Late window of t: the tap is a second tap on
+# it (a slip's late tap took it a moment ago, or a double tap), free. Before, it broke the combo as a
+# stray or, with another lane's note due, as a wrong step: one slip cost two or three breaks.
+func _played_near(lane: int, t: float) -> bool:
+	var i := mini(_first_open, notes.size()) - 1
+	while i >= 0 and t - notes[i].t <= 1.0:
+		i -= 1
+	for k in range(maxi(i, 0), notes.size()):
+		var n := notes[k]
+		if n.t - win_touch.z > t:
+			break
+		if n.done and n.judgement != "miss" and n.lane == lane and n.uses_lane() and absf(t - n.t) <= win_touch.z:
+			return true
+	return false
+
+
 # An open note of the pressed lane within WRONG_REACH × the Early/Late window of t.
 func _own_note_near(lane: int, t: float) -> Note:
 	var reach := WRONG_REACH * win_touch.z
@@ -760,33 +790,71 @@ func _own_note_near(lane: int, t: float) -> Note:
 	return null
 
 
-# Note-lock: the earliest open note on the lane whose window contains t. A stomp waiting for its
-# second thumb takes only another touch (touch_id) within STOMP_GAP of the first.
+# Which note a tap takes (2026-12-06): the EARLIEST open note of the lane whose window contains t
+# ("note-lock", so a player running late in a fast stream reads as late instead of drifting onto the
+# next note), UNLESS that one would only be an Ok (outside its Good window) and a later open note of
+# the lane is nearer and inside its own Perfect window: then the player has moved on, and the tap
+# takes that note. (Inside its Good window was tried: steadily late players then lost more notes in
+# tests/fast_play_sim.gd; the Perfect window cuts tests/slip_sim.gd's damage from 20.6 to 5.4 per
+# run with no loss for them.) Before, a
+# slip left the missed note open for its whole late window and the next on-time tap was taken as a
+# late hit on it, so the game ran one note behind the player (Daniele: "it can't decide on what note
+# the player is going to hit"). A stomp waiting for its second thumb takes only another touch
+# (touch_id) within STOMP_GAP of the first.
+#
+# A tap nearer to a note of this lane that is already judged (taken or missed) belongs to that one:
+# a second tap on a hit note, or the late thumb of a missed note. It never takes the next note.
 func _find_lane_note(lane: int, t: float, touch_id: int = -1) -> Note:
-	var n := _lane_note_within(lane, t, touch_id, win_touch.z, win_touch.z)
+	var n := _nearest_lane_note(lane, t, touch_id, win_touch.z, win_touch.z)
 	if n == null:
 		# Nothing in the window: a tap up to EARLY_REACH early still takes its lane's next note, as an
 		# Ok. In dense passages (Expert sixteenths, 139 ms apart) Daniele's taps ran early and 17 of
 		# them landed 130-160 ms ahead of their note, where they did nothing and the note was then
 		# missed (2026-10-10 Carnival Expert run).
 		n = _lane_note_within(lane, t, touch_id, EARLY_REACH, 0.0)
-	# A tap nearer to a note of this lane that is already taken is a second tap on that one, not an
-	# early tap on the next. Taking the next note made every later tap take the note after its own:
-	# the notes then vanished before reaching the line, as if the song had sped up (Daniele,
-	# 2026-10-10, after anticipating a note). A player running ahead hit the taken note early too, so
-	# the next one is expected as early: rushed taps still take their note.
-	if n != null and n.t > t:
-		var m := _taken_before(lane, n)
-		var at := NAN if m == null else (m.step_at if not is_nan(m.step_at) else m.hit_at)
-		if not is_nan(at):
-			var ahead := minf(at - m.t, 0.0)
-			if absf(t - m.t) < absf(t - (n.t + ahead)):
-				return null
+	if n == null:
+		return null
+	var m := _judged_before(lane, n)
+	if m != null and absf(t - _judged_ref(m)) < absf(t - n.t):
+		return null
 	return n
 
 
-# The lane's last taken note before n (null if the one before it is still open or there is none).
-func _taken_before(lane: int, n: Note) -> Note:
+# The note a tap at t takes among the lane's open notes due between `late` seconds before t and
+# `early` after it: the earliest, or a later one when the earliest would only be an Ok and the tap
+# is a Perfect on the later one.
+func _nearest_lane_note(lane: int, t: float, touch_id: int, early: float, late: float) -> Note:
+	var first: Note = null
+	var near: Note = null
+	for i in range(_first_open, notes.size()):
+		var n := notes[i]
+		if n.t - early > t:
+			break
+		if not _open_for_tap(n, lane, t, touch_id) or n.t - t > early or t - n.t > late:
+			continue
+		if first == null:
+			first = n
+		if near == null or absf(t - n.t) < absf(t - near.t):
+			near = n
+	if first != null and near != first and absf(t - first.t) > win_touch.y + 1e-6 \
+			and absf(t - near.t) <= win_touch.x + 1e-6:
+		return near
+	return first
+
+
+func _open_for_tap(n: Note, lane: int, t: float, touch_id: int) -> bool:
+	if n.done or n.lane != lane or not n.uses_lane():
+		return false
+	if n.kind == Note.Kind.RING and not is_nan(n.step_at):
+		return false
+	if n.kind == Note.Kind.STOMP and n.thumbs > 0 and (touch_id == n.touch_id or t - n.step_at > STOMP_GAP + 1e-6):
+		return false
+	return true
+
+
+# The lane's last note before n that is already judged (taken or missed), within a second; null if
+# the one before n is still open or there is none.
+func _judged_before(lane: int, n: Note) -> Note:
 	var i := n.index - 1
 	while i >= 0 and n.t - notes[i].t < 1.0:
 		var m := notes[i]
@@ -794,6 +862,32 @@ func _taken_before(lane: int, n: Note) -> Note:
 			return m if m.done else null
 		i -= 1
 	return null
+
+
+# Where a judged note "is" for a following tap: a missed one at its time; a taken one at its time,
+# moved by how early it was hit (a player running ahead hits the next one as early too, so rushed
+# taps still take their note).
+func _judged_ref(m: Note) -> float:
+	if m.judgement == "miss":
+		return m.t
+	var at := m.step_at if not is_nan(m.step_at) else m.hit_at
+	if is_nan(at):
+		return m.t
+	return m.t + minf(at - m.t, 0.0)
+
+
+# Notes of the lane before `n` that are still open once n is played: the player has moved on, so
+# they are missed now rather than when their window runs out.
+func _miss_passed(n: Note, t: float) -> void:
+	for i in range(_first_open, n.index):
+		var m := notes[i]
+		if m.lane != n.lane or m.done or not m.uses_lane():
+			continue
+		if m.kind == Note.Kind.STOMP and m.thumbs > 0:
+			continue
+		if m.kind == Note.Kind.RING and not is_nan(m.step_at):
+			continue
+		_miss(m, t)
 
 
 # The first open note of the lane due between `late` seconds before t and `early` seconds after it.
