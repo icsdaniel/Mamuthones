@@ -58,6 +58,7 @@ var _street: Texture2D
 var _figs: Array[Texture2D] = []     ## the procession's atlas pages (art/woodcut/figs_N.png)
 var _fig := {}                       ## figs.json: rows, poses, sprites
 var _fires: Array[Texture2D] = []
+var _files: _Files                   ## the procession's own layer, drawn through INDEX_SHADER
 var _geo := {}
 var _clock := 0.0
 var _kick := 0.0
@@ -92,6 +93,13 @@ func _ready() -> void:
 			_figs.append(load(DIR + "figs_%d.png" % i))
 	for lv in [1, 2, 3, 4]:
 		_fires.append(load(DIR + "fire_%d.png" % lv))
+	if not _figs.is_empty():
+		_files = _Files.new()
+		_files.street = self
+		var mat := ShaderMaterial.new()
+		mat.shader = _index_shader()
+		_files.material = mat
+		add_child(_files)
 	animations = not UIKit.animations_off()
 	resized.connect(_fit)
 	_fit()
@@ -296,6 +304,8 @@ func _process(delta: float) -> void:
 	_kick = maxf(0.0, _kick - delta * 2.0)
 	_solve()
 	queue_redraw()
+	if _files != null:
+		_files.queue_redraw()
 
 
 ## Seconds since the last beat (99: no song running, everything at rest).
@@ -309,12 +319,17 @@ func since_beat() -> float:
 	return t
 
 
+## The street's tint: darker as the fire burns low.
+func night_mod() -> Color:
+	var night := 1.0 - 0.45 * dim
+	return Color(night, night, night)
+
+
 func _draw() -> void:
 	if _street == null:
 		return
 	_solve()
-	var night := 1.0 - 0.45 * dim
-	var mod := Color(night, night, night)
+	var mod := night_mod()
 	var at := Vector2(pic_off, 0.0)
 	var sz := IMG * pic_scale
 	draw_texture_rect(_street, Rect2(at, sz), false, mod)
@@ -330,8 +345,7 @@ func _draw() -> void:
 		draw_texture_rect_region(_fires[lv], Rect2(pic_point(Vector2(box[0], box[1])), Vector2(fw, fh) * pic_scale),
 			Rect2(fi * fw, 0.0, fw, fh), mod)
 	# the files of Mamuthones walking toward the fire, a heavy step on every beat
-	if not _figs.is_empty():
-		_draw_procession(mod)
+
 
 
 # ------------------------------------------------------------------ the procession
@@ -408,7 +422,7 @@ func procession(ts: float) -> Array:
 	return out
 
 
-func _draw_procession(mod: Color) -> void:
+func _draw_procession(ci: CanvasItem, mod: Color) -> void:
 	var ts := step_time()
 	var poses: Array = _fig.poses
 	var pi := 0
@@ -432,15 +446,15 @@ func _draw_procession(mod: Color) -> void:
 		var tl := (foot - Vector2(ax, float(sp[6])) * k).round()
 		var dst := Rect2(tl, src.size * k)
 		if not right:
-			draw_set_transform(Vector2(tl.x * 2.0 + dst.size.x, 0.0), 0.0, Vector2(-1.0, 1.0))
-		draw_texture_rect_region(_figs[int(sp[0])], dst, src, mod)
+			ci.draw_set_transform(Vector2(tl.x * 2.0 + dst.size.x, 0.0), 0.0, Vector2(-1.0, 1.0))
+		ci.draw_texture_rect_region(_figs[int(sp[0])], dst, src, mod)
 		if not right:
-			draw_set_transform(Vector2.ZERO)
-		_ring_marks(fg, ts, mod)
+			ci.draw_set_transform(Vector2.ZERO)
+		_ring_marks(ci, fg, ts, mod)
 
 
 ## Short cream strokes flying off the bells for a moment after each landing (near files only).
-func _ring_marks(fg: Array, ts: float, mod: Color) -> void:
+func _ring_marks(ci: CanvasItem, fg: Array, ts: float, mod: Color) -> void:
 	var extra := _clock - _ring_at
 	var big := 1.0
 	var kk := 1.0 - ts / 0.14
@@ -460,7 +474,7 @@ func _ring_marks(fg: Array, ts: float, mod: Color) -> void:
 			var ln := maxf(2.0, h * 0.07 * kk * big)
 			var a := pic_point(Vector2(bx + side * r0 * cos(ang), by + r0 * sin(ang)))
 			var e := pic_point(Vector2(bx + side * (r0 + ln) * cos(ang), by + (r0 + ln) * sin(ang)))
-			draw_line(a, e, WoodcutSkin.C * mod, w)
+			ci.draw_line(a, e, WoodcutSkin.C * mod, w)
 
 
 ## How far down a figure is (1 = the full drop) t seconds after the beat: down at once, held for a
@@ -470,3 +484,53 @@ static func _bob(t: float) -> float:
 		return 0.0
 	var x := clampf((t - BOB_HOLD) / (BOB_BACK - BOB_HOLD), 0.0, 1.0)
 	return 1.0 - x * x * (3.0 - 2.0 * x)
+
+
+# ------------------------------------------------------------------ the figures' inks
+
+## The figures' pages hold one grey channel: each pixel's ink as 0 (clear), 51 K, 102 R, 153 G,
+## 204 C (export_figs.py ink_index), a quarter of the memory of full colour pictures (Daniele,
+## 2026-12-02: "optimise the mamuthones drawing to save space"). This turns them back into the
+## inks, tinted like the street (mod). Lines drawn without a picture read 255 and keep their colour.
+const INDEX_SHADER := """
+shader_type canvas_item;
+const vec3 inks[4] = vec3[4](INKS);
+varying vec4 tint;
+void vertex() {
+	tint = COLOR;
+}
+void fragment() {
+	int i = int(round(texture(TEXTURE, UV).r * 5.0));
+	if (i == 0) {
+		COLOR = vec4(0.0);
+	} else if (i < 5) {
+		COLOR = vec4(inks[i - 1] * tint.rgb, tint.a);
+	}
+}
+"""
+static var _shader: Shader
+
+
+static func _index_shader() -> Shader:
+	if _shader == null:
+		_shader = Shader.new()
+		# the inks are written into the code: a colour uniform would be turned to linear light
+		var inks: Array[String] = []
+		for c: Color in [WoodcutSkin.K, WoodcutSkin.R, WoodcutSkin.G, WoodcutSkin.C]:
+			inks.append("vec3(%.6f, %.6f, %.6f)" % [c.r, c.g, c.b])
+		_shader.code = INDEX_SHADER.replace("INKS", ", ".join(inks))
+	return _shader
+
+
+## The procession's layer over the street and the fire (a canvas item of its own for the shader).
+class _Files extends Control:
+	var street: StreetBackdrop
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func _draw() -> void:
+		if street != null and street._street != null:
+			street._draw_procession(self, street.night_mod())
