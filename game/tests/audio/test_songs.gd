@@ -36,7 +36,8 @@ func test_song_files_load() -> void:
 		check(s["kind"] in ["story", "tutorial"], "%s kind" % f)
 		check(s["title"] is Dictionary and s["title"].has("en") and s["title"].has("it"), "%s title en/it" % f)
 		check(float(s["bpm"]) > 40.0 and float(s["bpm"]) < 220.0, "%s bpm" % f)
-		check(float(s["offset"]) > 0.0, "%s offset" % f)
+		# Recorded (Suno) takes may start their first beat a hair before 0 (Carnival remix: -1.3 ms).
+		check(float(s["offset"]) > -0.05, "%s offset" % f)
 		check(int(s["key_root"]) >= 36 and int(s["key_root"]) <= 84, "%s key_root" % f)
 		stops[int(s["stop"])] = s["id"]
 		var secs: Array = s["sections"]
@@ -62,7 +63,8 @@ func test_audio_exists_and_matches_length() -> void:
 		if check(stream != null, "%s audio loads" % f):
 			check_near(stream.get_length(), float(s["length"]), 0.2, "%s audio length" % f)
 			var secs := float(s["length"])
-			check(secs >= 90.0 and secs <= 150.0, "%s song lasts 90-150 s (%.1fs)" % [f, secs])
+			# Suno takes run about 170-175 s; the old synth songs 90-150 s.
+			check(secs >= 60.0 and secs <= 240.0, "%s song lasts 60-240 s (%.1fs)" % [f, secs])
 		if s.has("remix"):
 			var r: Dictionary = s["remix"]
 			check(ResourceLoader.exists(r.get("audio", "")), "%s remix audio exists" % f)
@@ -72,7 +74,8 @@ func test_audio_exists_and_matches_length() -> void:
 				var last := _last_beat(s)
 				var end_t := float(r["offset"]) + last * 60.0 / float(s["bpm"])
 				check(end_t <= rs.get_length(), "%s remix is long enough for the charts" % f)
-		else:
+		elif not s.has("version"):
+			# Recorded songs keep their remix as its own song file (version "remix"); older ones embed it.
 			check(false, "%s has a remix" % f)
 
 

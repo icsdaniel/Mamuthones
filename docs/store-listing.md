@@ -8,7 +8,8 @@ description 80).
 ## Names
 
 Updated after the outside review (2026-10-31): the game is called Sonazzos, the Workshop and mask
-carving are gone, and there are no stand-stills.
+carving are gone, and there are no stand-stills. Updated 2026-12-06: a small non-profit release with no
+community check, so the listing makes no historical or cultural claims (no dates, places or customs).
 
 | | English | Italiano |
 | --- | --- | --- |
@@ -20,13 +21,9 @@ carving are gone, and there are no stand-stills.
 
 ## Description — English
 
-**Walk with the Mamuthones of Mamoiada.**
+**Ring the bells on the beat.**
 
-Every winter in Mamoiada, in the heart of Sardinia, the Mamuthones walk through the village in dark
-wooden masks and sheepskins, carrying a heavy load of cowbells, the sonazzos, on their backs. Step by
-step they move together, and their bells ring as one.
-
-In *Sonazzos* you are one of them. Hold the phone in both hands, tap the three step buttons as the
+In *Sonazzos* you walk in a row of masked bell-carriers inspired by the Mamuthones of Sardinia. Hold the phone in both hands, tap the three step buttons as the
 notes slide down, and ring your bells with a sharp tilt of the phone, up, then down. The better you
 keep time, the louder the whole row rings behind you.
 
@@ -34,26 +31,21 @@ keep time, the louder the whole row rings behind you.
   Left and Right together instead.
 - **Unison.** Hits on time raise your row's unison, up to 4x; a slip costs two levels, not everything.
   The fire burns brighter as the row comes together.
-- **Seven stops,** from the dressing before the first outing and the fires of Sant'Antonio in January
-  to the last day of Carnival, each with its own song and a modern remix to unlock.
+- **Seven stops,** each with its own song and a modern remix to unlock.
 - **Four difficulties** for every song, grades from F to S+, and online leaderboards through Game
   Center and Google Play Games.
 - **Fair timing.** A tilt calibration, sound and screen delay tests, and a results screen that shows
   whether you hit early or late, with one tap to fix it.
 
-Made with respect for a living tradition that belongs to the people of Mamoiada. Best with headphones.
+Best with headphones.
 
 Plays fully offline. No ads. No in-app purchases. No data collected.
 
 ## Descrizione — Italiano
 
-**Cammina con i Mamuthones di Mamoiada.**
+**Suona i campanacci a tempo.**
 
-Ogni inverno a Mamoiada, nel cuore della Sardegna, i Mamuthones attraversano il paese con le maschere
-di legno scuro e le pelli di pecora, portando sulla schiena un pesante carico di campanacci, i sonazzos.
-Passo dopo passo avanzano insieme, e i campanacci suonano come uno solo.
-
-In *Sonazzos* sei uno di loro. Tieni il telefono con due mani, batti i tre tasti dei passi mentre
+In *Sonazzos* cammini in una fila di portatori di campanacci mascherati, ispirati ai Mamuthones della Sardegna. Tieni il telefono con due mani, batti i tre tasti dei passi mentre
 scendono le note, e fai suonare i campanacci con un colpo secco del telefono, in su e poi in giù. Più
 tieni il tempo, più forte suona dietro di te tutta la fila.
 
@@ -61,14 +53,13 @@ tieni il tempo, più forte suona dietro di te tutta la fila.
   Premi insieme Sinistra e Destra.
 - **L'unisono.** I colpi a tempo alzano l'unisono della fila, fino a 4x; un errore ti fa scendere di
   due livelli, non da capo. Il fuoco arde più forte quando la fila è unita.
-- **Sette tappe,** dalla vestizione prima della prima uscita e dai fuochi di Sant'Antonio a gennaio
-  fino all'ultimo giorno di Carnevale, ognuna con il suo brano e un remix moderno da sbloccare.
+- **Sette tappe,** ognuna con il suo brano e un remix moderno da sbloccare.
 - **Quattro difficoltà** per ogni brano, voti dalla F alla S+, e classifiche online con Game Center e
   Google Play Games.
 - **Un tempo giusto.** Calibrazione del movimento, test del ritardo di audio e schermo, e una
   schermata dei risultati che mostra se anticipi o ritardi, con un tocco per correggere.
 
-Fatto con rispetto per una tradizione viva, che appartiene alla gente di Mamoiada. Meglio con le cuffie.
+Meglio con le cuffie.
 
 Si gioca interamente offline. Niente pubblicità. Niente acquisti in-app. Nessun dato raccolto.
 
@@ -118,7 +109,7 @@ Use these, in this order:
 | 2 | `results.png` | See your grade, your unison and your timing. | Il tuo voto, il tuo unisono e il tuo tempo. |
 | 3 | `story.png` | Seven stops, from the fires to Shrove Tuesday. | Sette tappe, dai fuochi al Martedì grasso. |
 | 4 | `play_bell.png` | Tilt the phone to ring the bells. | Inclina il telefono per suonare i campanacci. |
-| 5 | `stop_card.png` | Every stop is a real moment of the procession. | Ogni tappa è un vero momento della processione. |
+| 5 | `stop_card.png` | Every stop has its own song and remix. | Ogni tappa ha il suo brano e il suo remix. |
 | 6 | `title.png` | Offline. No ads. No purchases. | Offline. Niente pubblicità, niente acquisti. |
 
 Sizes (the folder names the script writes):
@@ -157,4 +148,4 @@ Art's app icon: `game/art/icon.png` (1024 × 1024, iOS and stores). Android's ad
 ## Keywords (App Store, 100 chars)
 
 EN: `rhythm,bells,sardinia,mamuthones,carnival,mask,music,tilt,folk,cowbell`
-IT: `ritmo,campanacci,sardegna,mamuthones,carnevale,maschera,musica,tradizione`
+IT: `ritmo,campanacci,sardegna,mamuthones,carnevale,maschera,musica,folk`

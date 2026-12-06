@@ -1,6 +1,5 @@
 extends Screen
-## The card before a story stop, no pictures: the stop's name, day and best grade, two plain sentences
-## about the moment, its versions as tabs (a stop with recordings), the difficulties as rows with
+## The card before a story stop, no pictures: the stop's name and best grade, its versions as tabs (a stop with recordings), the difficulties as rows with
 ## their best, the remix chip, and Play at the foot.
 ## args: song_id.
 
@@ -33,9 +32,6 @@ func build() -> void:
 	grade.name = "Grade"
 	grade.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(grade)
-	if UIKit.stop_date(song) != "":
-		facts.add_child(UIKit.label(UIKit.stop_date(song), UIKit.SUB))
-	facts.add_child(UIKit.label(tr("stop_fact_%d" % song.stop)))
 
 	if song.kind == "tutorial":
 		var lessons := UIKit.button(tr("stop_lessons"), func() -> void: app.open("tutorial", {"song_id": song.id}), UIKit.PRIMARY)

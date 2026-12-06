@@ -46,9 +46,6 @@ func _status(song: SongData, open: bool, is_next: bool) -> String:
 	if not open:
 		return tr("story_locked")
 	var parts: Array[String] = []
-	var date := UIKit.stop_date(song)
-	if date != "":
-		parts.append(date)
 	if is_next:
 		parts.append(tr("story_next"))
 	elif Progression.cleared(song.id):

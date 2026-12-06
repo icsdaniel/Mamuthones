@@ -1,7 +1,7 @@
 # Credits
 
-Made with respect for the Mamuthones and Issohadores of Mamoiada, Sardinia. See
-`docs/community-check.md` for what is still being checked with the community.
+Inspired by the Mamuthones of Sardinia. The game makes no historical or cultural claims about the
+tradition (Daniele, 2026-12-06: small non-profit release, no community check).
 
 Built with [Godot Engine](https://godotengine.org) (MIT licence).
 
@@ -9,8 +9,7 @@ Built with [Godot Engine](https://godotengine.org) (MIT licence).
 
 ## Music
 
-The story songs and their remixes are made with Suno from the project's own prompts, in the spirit of
-Sardinian traditional music (see `/mnt/project-files/music-sourcing/suno-prompts.md`), and charted by
+The story songs and their remixes are made with Suno from the project's own prompts (see `/mnt/project-files/music-sourcing/suno-prompts.md`), and charted by
 `tools/audio/music/`. Nothing is taken from real recordings or known tunes. The in-game credits say
 the same (`cred_music`). Older synthesized songs written from scores by `tools/audio/music/`
 (numpy/scipy) remain only for the tutorial.
@@ -20,8 +19,6 @@ the same (`cred_music`). Older synthesized songs written from scores by `tools/a
 - Every bell, step, drone, call, rope, UI sound and ambience is synthesized from scratch by the game's
   own tools (`tools/audio/sfx/`: a modal model of hammered sheet-iron cowbells, a source-filter voice
   model, filtered-noise fire, wind and crowd). No recordings or third-party samples are used.
-- The bells are stand-ins: real field recordings of Mamoiada bells, made or licensed with the
-  community's consent, are meant to replace them before launch.
 
 ## Art
 

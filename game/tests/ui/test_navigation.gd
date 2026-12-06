@@ -164,7 +164,7 @@ func test_menus_forward_and_back() -> void:
 	check(UIHarness.press(app.current(), "Credits"), "settings has credits")
 	await UIHarness.frames(tree, 2)
 	check_eq(app.current().screen_name(), "credits_screen", "credits open")
-	check(app.current().find_child("Respect", true, false) != null, "credits open with the note on respect")
+	check(app.current().find_child("Respect", true, false) == null, "credits carry no note on the tradition")
 	app.current().on_back()
 	await UIHarness.frames(tree, 2)
 	check_eq(app.current().screen_name(), "settings_screen", "back to settings")

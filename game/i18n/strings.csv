@@ -114,20 +114,6 @@ stop_remix,Play the remix,Suona il remix
 stop_remix_chip,Remix,Remix
 stop_remix_locked,Remix: get a B or better at Hard to open it,Remix: serve almeno una B a Difficile
 stop_play,Play,Gioca
-stop_date_1,The dressing,La vestizione
-stop_date_2,16 January,16 gennaio
-stop_date_3,17 January,17 gennaio
-stop_date_4,Carnival Sunday,Domenica di Carnevale
-stop_date_5,"Carnival, in the streets","Carnevale, per le strade"
-stop_date_6,"Carnival, in the square","Carnevale, in piazza"
-stop_date_7,Shrove Tuesday,Martedì grasso
-stop_fact_1,"Before every outing the Mamuthones are dressed. The dark sheepskin goes on, then the wooden mask, and the load of bells is strapped on the back.","Prima di ogni uscita i Mamuthones vengono vestiti. Si indossano la pelliccia scura e la maschera di legno, e il carico di campanacci si lega sulla schiena."
-stop_fact_2,"On the evening of 16 January, for the feast of Sant'Antonio, bonfires are lit across Mamoiada. The Mamuthones' first outing of the year belongs to these fires.","La sera del 16 gennaio, per la festa di Sant'Antonio, a Mamoiada si accendono i fuochi. La prima uscita dell'anno dei Mamuthones è legata a questi fuochi."
-stop_fact_3,The procession moves from one bonfire to the next. People gather by the fires to watch it pass.,La processione va da un fuoco all'altro. La gente si raccoglie intorno ai fuochi per vederla passare.
-stop_fact_4,"On Carnival Sunday the Mamuthones walk through the streets of Mamoiada again. They move in two rows, with the Issohadores around them.","La domenica di Carnevale i Mamuthones tornano a sfilare per le strade di Mamoiada. Avanzano in due file, con gli Issohadores intorno."
-stop_fact_5,"The Issohadores wear red jackets and white masks. With a rope, the soha, they catch people from the crowd.","Gli Issohadores portano la giacca rossa e la maschera bianca. Con una fune, la soha, catturano le persone tra la folla."
-stop_fact_6,"The procession reaches the square, where the crowd is thickest. The rows stop and start, and the bells ring together with every step.","La processione arriva in piazza, dove la folla è più fitta. Le file si fermano e ripartono, e i campanacci suonano insieme a ogni passo."
-stop_fact_7,"Shrove Tuesday is the last day of Carnival and the last procession. After it, the masks are put away until the next January.",Il Martedì grasso è l'ultimo giorno di Carnevale e l'ultima processione. Poi le maschere si ripongono fino al gennaio seguente.
 free_title,Free play,Gioco libero
 free_song,Song,Brano
 free_locked,Stop %d · locked,Tappa %d · chiusa
@@ -169,17 +155,14 @@ set_sound,Sound,Suono
 set_music,Music,Musica
 set_sfx,Bells and effects,Campanacci ed effetti
 set_language,Language,Lingua
-set_credits,Credits and respect,Riconoscimenti e rispetto
+set_credits,Credits,Riconoscimenti
 cred_title,Credits,Riconoscimenti
-cred_respect_title,A living tradition,Una tradizione viva
-cred_respect,"The Mamuthones and the Issohadores belong to the people of Mamoiada. This game is made with respect for their tradition: it aims to show only real forms, and the details still being checked with the community are listed below. It is no substitute for seeing the procession in Mamoiada.","I Mamuthones e gli Issohadores appartengono alla gente di Mamoiada. Questo gioco è fatto con rispetto per la loro tradizione: cerca di mostrare solo forme vere, e i dettagli ancora in verifica con la comunità sono elencati qui sotto. Non sostituisce il vedere la processione a Mamoiada."
-cred_check,"Still being checked with the community, such as the Museo delle Maschere Mediterranee in Mamoiada: the local names, the calendar of the stops, the details of masks and dress, and real bell recordings to replace ours.","Stiamo ancora verificando con la comunità, per esempio con il Museo delle Maschere Mediterranee di Mamoiada: i nomi locali, il calendario delle tappe, i dettagli di maschere e vestiti, e registrazioni di campanacci veri al posto delle nostre."
 cred_made_h,The game,Il gioco
 cred_made,"An offline game with no ads, no tracking and no purchases.","Un gioco offline, senza pubblicità, senza tracciamento e senza acquisti."
 cred_music_h,Music,Musica
-cred_music,"Music made with Suno from our own prompts, in the spirit of Sardinian traditional music. Nothing is taken from real recordings or known tunes.","Musica fatta con Suno a partire dalle nostre richieste, ispirata alla musica tradizionale sarda. Niente è preso da registrazioni vere o da melodie conosciute."
+cred_music,Music made with Suno from our own prompts. Nothing is taken from real recordings or known tunes.,Musica fatta con Suno a partire dalle nostre richieste. Niente è preso da registrazioni vere o da melodie conosciute.
 cred_sound_h,Bells and sound,Campanacci e suoni
-cred_sound,"The bells are synthesized for now. Before launch they will be replaced by recordings of Mamoiada bells, made with the community's consent.","Per ora i campanacci sono sintetizzati. Prima dell'uscita saranno sostituiti da registrazioni di campanacci di Mamoiada, fatte con il consenso della comunità."
+cred_sound,The bells and effects are synthesized.,I campanacci e gli effetti sono sintetizzati.
 cred_art_h,Art,Grafica
 cred_art,"Art made with image AI from our own designs and prompts, then finished by hand.","Illustrazioni fatte con un'IA per immagini a partire dai nostri disegni e dalle nostre richieste, poi rifinite a mano."
 cred_fonts_h,Fonts,Caratteri
