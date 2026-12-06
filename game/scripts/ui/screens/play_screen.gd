@@ -127,8 +127,7 @@ func build() -> void:
 	session = Session.new(song, difficulty, options)
 	_spb = 60.0 / song.bpm
 	_first_t = session.notes[0].t if not session.notes.is_empty() else song.time_of(0.0, session.remix)
-	var best: Dictionary = Profile.best(session.song_key(), difficulty)
-	var gd = best.get("ghost", {})
+	var gd = Profile.ghost(session.song_key(), difficulty)
 	if gd is Dictionary and not (gd as Dictionary).is_empty():
 		ghost = Ghost.from_dict(gd)
 
@@ -318,6 +317,7 @@ func build() -> void:
 
 	_bell_cue = bell_cue_on(difficulty)
 	Sound.set_key(song.key_root)
+	_hit_tones = bool(Profile.get_setting("hit_tones"))
 	Sound.row_bells(0)
 	Sound.stop_ambience()   # no background loops: the music and the bells are the sound (Daniele, 2026-10-15)
 	resized.connect(_layout_router)
@@ -330,6 +330,21 @@ func _start() -> void:
 		return
 	settled = true
 	_layout_router()
+	_start_music()
+	if _pause_panel != null:
+		# The app was left while the song was loading (pause() opened the menu then, before there was
+		# any music to stop): hold the music that just started, so it does not play under the menu
+		# while the notes stand still. Resume counts in from here.
+		if _resume_at >= 0.0:
+			_resume_at = -1.0
+			Sound.stop_count_in()
+			count_view.clear()
+		conductor.pause()
+		paused = true
+		_played = false
+
+
+func _start_music() -> void:
 	if args.has("lead_in"):
 		conductor.play(song, session.remix, _first_t - float(args.lead_in))
 		_played = true
@@ -841,6 +856,11 @@ func _on_judged(note: Note, judgement: String, offset: float) -> void:
 			_bell_chain = 0
 	if judgement == "miss":
 		Sound.miss()
+	if is_step and (good or soft) and _hit_tones:
+		# a soft pluck in the song's key on every step and hold hit, heard on the beat
+		var hl := lane
+		var hq := judgement
+		_snap_sound(note.t, func() -> void: Sound.hit_tone(hl, hq))
 	if HIT_SOUNDS and note != null and note.is_bell() and (good or soft):
 		var up := note.up
 		var q := judgement
@@ -850,6 +870,8 @@ func _on_judged(note: Note, judgement: String, offset: float) -> void:
 ## Bells and stomps sound on the player's hit (Daniele, 2026-11-30: bells "should be heard and feel
 ## rewarding in the right tempo"), the rest stays the music's lift (NOTE_SOUNDS).
 const HIT_SOUNDS := true
+## Steps and holds the player hits play Sound.hit_tone (Profile's hit_tones, on by default).
+var _hit_tones := true
 var _snapped: Array = []          ## hit sounds waiting for their beat: [song time to start, Callable]
 
 
@@ -1156,6 +1178,8 @@ func _open_fail_menu() -> void:
 func pause() -> void:
 	if done or failed or session == null or _pause_panel != null:
 		return
+	if _finish_at >= 0.0:
+		return   # the song is over and fading out: the results come anyway (a Resume replayed the end)
 	if run_log != null:
 		run_log.event(_song_t, "pause")
 	if _resume_at >= 0.0:

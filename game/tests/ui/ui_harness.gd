@@ -15,6 +15,7 @@ static func fresh_profile(first_run_done := true) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROFILE.replace(".cfg", ".bak.cfg")))
 	Profile.load_profile(PROFILE)
 	Profile.reset()
+	Profile.clear_ghosts()
 	if first_run_done:
 		for f in Profile.FLAGS:
 			Profile.set_flag(f, true)

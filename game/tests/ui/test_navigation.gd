@@ -323,3 +323,27 @@ func test_outer_notes_stay_on_screen() -> void:
 		print("  %s: outer notes at least %.0f px in from the edge at the hit line" % [sz, nearest])
 		UIHarness.free_app(app)
 		UIHarness.restore_profile()
+
+
+## Leaving the app while a song is still loading: the music that starts once it is loaded waits
+## under the pause menu instead of playing while the notes stand still; Resume counts in.
+func test_leaving_the_app_while_a_song_loads() -> void:
+	UIHarness.fresh_profile()
+	var song := SongLibrary.story()[1]
+	var app := UIHarness.make_app(tree, "play", {"song_id": song.id, "difficulty": "easy"})
+	var play := app.current()
+	play.call("pause")   # before its first frame: the song has not started yet
+	check(play.find_child("PauseMenu", true, false) != null, "the pause menu is up")
+	await UIHarness.frames(tree, 4)
+	var c: Conductor = play.get("conductor")
+	check(c.is_paused(), "the music that started after loading is held")
+	UIHarness.press(play, "Resume")
+	await UIHarness.frames(tree, 2)
+	check(play.find_child("PauseMenu", true, false) == null, "Resume closes the menu")
+	var waited := 0.0
+	while play.get("paused") and waited < 8.0:
+		await tree.create_timer(0.1).timeout
+		waited += 0.1
+	check(not play.get("paused") and c.is_playing(), "and after the count-in the song plays")
+	UIHarness.free_app(app)
+	UIHarness.restore_profile()

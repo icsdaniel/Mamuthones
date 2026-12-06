@@ -12,7 +12,7 @@
  "audio": "res://audio/music/suno_bonfires_remix.ogg",
  "length": 113.76,
  "preview": 40.0,
- "key_root": 62,
+ "key_root": 65,
  "sections": [
   {
    "name": "intro",
@@ -6863,5 +6863,6 @@
   "medium": "hard",
   "hard": "expert",
   "expert": "expert"
- }
+ },
+ "key_mode": "major"
 }

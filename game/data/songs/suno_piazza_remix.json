@@ -12,7 +12,7 @@
  "audio": "res://audio/music/suno_piazza_remix.ogg",
  "length": 136.36,
  "preview": 40.0,
- "key_root": 62,
+ "key_root": 65,
  "sections": [
   {
    "name": "pickup",
@@ -10905,5 +10905,6 @@
   "medium": "hard",
   "hard": "expert",
   "expert": "expert"
- }
+ },
+ "key_mode": "major"
 }

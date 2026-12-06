@@ -12,7 +12,7 @@
  "audio": "res://audio/music/suno_workshop_remix.ogg",
  "length": 139.896,
  "preview": 40.0,
- "key_root": 62,
+ "key_root": 67,
  "sections": [
   {
    "name": "intro",
@@ -8706,5 +8706,6 @@
   "medium": "hard",
   "hard": "expert",
   "expert": "expert"
- }
+ },
+ "key_mode": "major"
 }

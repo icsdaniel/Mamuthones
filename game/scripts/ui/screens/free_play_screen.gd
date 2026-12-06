@@ -146,7 +146,7 @@ func _refresh() -> void:
 		_info.text = tr("stop_no_best")
 	else:
 		_info.text = tr("stop_best") % [UIKit.fmt_score(int(best.get("score", 0))), Session.grade_name(UIKit.grade_of(best))]
-		if not (best.get("ghost", {}) as Dictionary).is_empty():
+		if Profile.has_ghost(UIKit.board_song_id(song, use_remix), difficulty):
 			_info.text += "\n" + tr("free_ghost")
 
 

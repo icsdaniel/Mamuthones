@@ -59,6 +59,10 @@ const ROW_DB: Array[float] = [-80.0, -20.0, -16.0, -12.0, -9.0, -6.0]
 const ACCENT_THUMP_DB := -3.0
 ## The soft tuned tone on every note's time (note_accent), under the step's own tone.
 const NOTE_ACCENT_DB := -6.0
+## A step or hold the player hit (hit_tone): a soft pluck in the song's key, under the music.
+## Perfect at HIT_DB, a Good a little softer, an Ok (early or late) clearly softer.
+const HIT_DB := -3.0
+const HIT_QUALITY_DB := {"perfect": 0.0, "good": -2.0, "held": -2.0, "early": -6.0, "late": -6.0, "ok": -6.0}
 const ACCENT_CHIME_DB := -8.0
 const ACCENT_GOOD_DB := -4.0
 const ACCENT_CHAIN_DB := 2.0
@@ -102,6 +106,7 @@ var _row: Array = []
 var _feet: Array = []   # [lane] -> takes
 var _feet_ok: Array = []   # [lane] -> takes of the dull, off-beat step
 var _tones: Array = []  # [lane] -> 6 streams, for pitch classes 0, 2, .. 10
+var _hits: Array = []   # [lane] -> 6 streams (hits.py), like _tones
 var _drones: Array = [] # [lane] -> 12 looping streams
 var _calls: Array[AudioStream] = []
 var _ropes: Array[AudioStream] = []
@@ -314,6 +319,18 @@ func bell_accent(up: bool, quality: String, chain := 1) -> void:
 func note_accent(lane: int) -> void:
 	lane = clampi(lane, 0, LANES - 1)
 	_play(_tone_pool, 3, _tones[lane][_key_pc >> 1], NOTE_ACCENT_DB + randf_range(-0.5, 0.0), _tone_pitch)
+
+
+## A step or hold the player hit (Daniele, 2026-12-06: "not loud music fx could be on everything
+## that is hit by the player"): a soft kalimba-like pluck at the lane's pitch in the song's key (Left
+## the root, Middle the fifth, Right the octave), on the Sfx bus, well under the music. Off with
+## Profile's hit_tones.
+func hit_tone(lane: int, quality := "perfect") -> void:
+	if _hits.is_empty():
+		return
+	lane = clampi(lane, 0, LANES - 1)
+	var q := float(HIT_QUALITY_DB.get(quality, -6.0))
+	_play(_tone_pool, 3, _hits[lane][_key_pc >> 1], HIT_DB + q + randf_range(-0.5, 0.0), _tone_pitch)
 
 
 ## A hold kept to its end: the small bell rung once at the lane's pitch (Left the root, Middle the
@@ -803,14 +820,17 @@ func _load_all() -> void:
 		_feet.append(_load_takes("steps/foot_%d_%%d.wav" % lane, TAKES))
 		_feet_ok.append(_load_takes("steps/foot_ok_%d_%%d.wav" % lane, TAKES))
 		var tones: Array = []
+		var hits: Array = []
 		var drones: Array = []
 		for pc in 12:
 			if pc % 2 == 0:
 				tones.append(_load("steps/tone_%d_%02d.wav" % [lane, pc]))
+				hits.append(_load("steps/hit_%d_%02d.wav" % [lane, pc]))
 			var d := _load("loops/drone_%d_%02d.ogg" % [lane, pc])
 			_set_loop(d)
 			drones.append(d)
 		_tones.append(tones)
+		_hits.append(hits)
 		_drones.append(drones)
 	_calls.assign(_load_takes("voice/call_%d.wav", 4))
 	_ropes.assign(_load_takes("fx/rope_%d.wav", TAKES))

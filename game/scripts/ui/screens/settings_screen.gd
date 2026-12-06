@@ -40,6 +40,7 @@ func build() -> void:
 	_toggle(pl, "bell_cue", tr("set_bell_cue"), tr("set_bell_cue_note"))
 	_toggle(pl, "bell_cue_all", tr("set_bell_cue_all"))
 	_toggle(pl, "vibration", tr("set_vibration"))
+	_toggle(pl, "hit_tones", tr("set_hit_tones"), tr("set_hit_tones_note"))
 	_toggle(pl, "step_knocks", tr("set_step_knocks"), tr("set_step_knocks_note"))
 	_toggle(pl, "slam", tr("set_slam"), tr("set_slam_note"))
 	# animations: full, calm (less movement), or off (the smoothest play: only the notes move)

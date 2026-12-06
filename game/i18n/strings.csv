@@ -128,6 +128,8 @@ set_timing,Timing,Tempo
 set_calibrate,Redo the tilt calibration,Rifai la taratura del colpo
 set_latency,Sound delay test,Test del ritardo audio
 set_offset,Delay adjustment,Correzione del ritardo
+set_hit_tones,Hit sounds,Suoni dei colpi
+set_hit_tones_note,"A soft note in the song's key on every step you hit, heard on the beat.","Una nota leggera nella tonalità del brano a ogni passo colpito, a tempo."
 set_step_knocks,Button knocks,Colpi dei pulsanti
 set_step_knocks_note,"A knock on every step button. Off, your hits on time bring up the song's tune instead. On Android the knock comes a little after your thumb.","Un colpo a ogni pulsante. Spento, i colpi a tempo fanno risaltare la melodia del brano. Su Android il colpo arriva un po' dopo il pollice."
 set_visual_test,Screen delay test,Test del ritardo dello schermo
