@@ -55,13 +55,16 @@ func test_hits_raise_it_and_a_miss_drops_it() -> void:
 	for f in 3:
 		lift.tick(1.0 / 60.0, spb)
 	check(lift.level > 0.75, "a note's accent swells it at once (%.2f)" % lift.level)
+	var run := lift.run
 	lift.miss()
-	for f in 9:
+	for f in 30:
 		lift.tick(1.0 / 60.0, spb)
-	check(lift.level < 0.05, "a miss cuts it within 150 ms (%.2f)" % lift.level)
+	check_near(lift.run, run * MusicLift.MISS_KEEP, 1e-6, "a miss lowers the floor but keeps some of the tune")
+	check(lift.level < 0.35 and lift.level > 0.1, "the layer dips, no hole in the music (%.2f)" % lift.level)
 	lift.hit("good")
+	var before := lift.run
 	lift.ok()
-	check(lift.run < MusicLift.RUN_STEP["good"], "an Ok gives some of the run back")
+	check_near(lift.run, before - MusicLift.RUN_OK, 1e-6, "an Ok gives some of the run back")
 
 
 func test_a_missed_note_was_accented_then_corrected() -> void:
@@ -71,7 +74,7 @@ func test_a_missed_note_was_accented_then_corrected() -> void:
 		lift.tick(1.0 / 60.0, 0.5)
 	check(lift.level > 0.7, "the note is accented on its time, before it is judged (%.2f)" % lift.level)
 	lift.miss()
-	for f in 9:
+	for f in 30:
 		lift.tick(1.0 / 60.0, 0.5)
 	check(lift.level < 0.05, "the miss takes the accent back (%.2f)" % lift.level)
 	check_eq(lift.run, 0.0, "and the run is gone")

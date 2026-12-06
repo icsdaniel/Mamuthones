@@ -89,7 +89,9 @@ const BUS_LATE := &"BellsLate"
 ## a miss turns on their distortion for MISS_DISTORT seconds, so a ring already sounding breaks up.
 const BUS_BELLS_CUED := &"BellsCued"
 const BUS_SFX_CUED := &"SfxCued"
-const MISS_DISTORT := 0.4
+const MISS_DISTORT := 0.15
+## The miss sound's level: a clear "no", but under a ring, so it does not cover the next beat.
+const MISS_DB := -4.0
 
 # bells: set id -> Array of 12 Arrays (quality slot * 2 + (0 up / 1 down)) of takes
 var _bells := {}
@@ -333,15 +335,16 @@ static func chime_pitch(key_pc: int, up: bool) -> float:
 
 ## A miss: a note gone by unplayed, a step on the wrong lane, or a tap with nothing to hit. A cracked
 ## bell's rasping buzz groaning down a fourth over a dry clack, on the Bells bus (as loud as a ring,
-## not 7 dB under like the steps); the music steps back for twice a ring's dip and the load's jangle
-## is choked. Misses within MISS_GAP of each other sound once.
+## a little under a ring) and the load's jangle is choked. Misses within MISS_GAP of each other sound
+## once. The music is NOT ducked any more and the beat sounds break up only briefly (MISS_DISTORT):
+## right after a slip the player needs the beat to come back on (Daniele, 2026-12-06: "the moment I
+## slip one note it's the worst to come back").
 func miss() -> void:
 	var now := Time.get_ticks_msec() * 0.001
 	if _last_miss >= 0.0 and now - _last_miss < MISS_GAP:
 		return
 	_last_miss = now
-	_play(_miss_pool, 5, _pick(_misses, 303), randf_range(-1.0, 0.0), randf_range(0.98, 1.02))
-	_duck_hold = DUCK_HOLD * 2.0
+	_play(_miss_pool, 5, _pick(_misses, 303), MISS_DB + randf_range(-1.0, 0.0), randf_range(0.98, 1.02))
 	_set_distort(true)
 	_distort_left = MISS_DISTORT
 	_streak = 0
