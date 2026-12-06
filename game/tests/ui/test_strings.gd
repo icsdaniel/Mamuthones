@@ -3,7 +3,8 @@ extends TestCase
 ## English one where a translation is expected.
 
 const KEEP_SAME := ["lang_name_en", "lang_name_it", "date_fmt",
-	"ms_signed", "lat_count", "boards_online", "unlock_remix", "section_intro"]
+	"ms_signed", "lat_count", "boards_online", "unlock_remix", "section_intro",
+	"app_title"]   # the game's name, Sardinian in both
 
 
 func _table() -> Dictionary:
@@ -39,21 +40,24 @@ func test_every_used_key_exists() -> void:
 	for topic in ["steps", "lanes", "bells", "holds", "still", "stomps", "full"]:
 		for pat in ["tut_%s_title", "tut_%s", "tut_%s_short", "tut_fail_%s"]:
 			check(t.has(pat % topic), "tutorial key %s" % (pat % topic))
-	for n in range(1, 8):
-		check(t.has("stop_date_%d" % n) and t.has("stop_fact_%d" % n), "stop %d has its card text" % n)
 	for i in 5:
 		check(t.has("grade_%d" % i), "grade %d" % i)
 	for d in ["easy", "medium", "hard", "expert"]:
 		check(t.has("diff_" + d), "difficulty %s" % d)
 
 
-func test_stop_cards_are_two_sentences() -> void:
+func test_no_historical_claims() -> void:
+	# Daniele (2026-12-06): a small release with no community check, so no in-game text makes
+	# historical or cultural claims about the tradition (no stop facts, dates or respect note).
 	var t := _table()
-	for n in range(1, 8):
-		for i in 2:
-			var s: String = t.get("stop_fact_%d" % n, ["", ""])[i]
-			var sentences := s.count(". ") + (1 if s.ends_with(".") else 0)
-			check_eq(sentences, 2, "stop %d card (%s) has two sentences" % [n, ["en", "it"][i]])
+	for k in t:
+		check(not (k.begins_with("stop_fact_") or k.begins_with("stop_date_") or k.begins_with("cred_respect")
+			or k == "cred_check"), "no historical text key %s" % k)
+		if k.begins_with("month_"):
+			continue  # calendar names for dates, not claims
+		for s in t[k]:
+			check(not ("Mamoiada" in s or "January" in s or "gennaio" in s or "tradition" in s or "tradizion" in s),
+				"%s makes no claim about the tradition" % k)
 
 
 func _scripts(dir: String) -> Array[String]:

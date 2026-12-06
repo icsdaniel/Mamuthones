@@ -18,7 +18,6 @@ const SCREENS := {
 	"free_play": "res://scripts/ui/screens/free_play_screen.gd",
 	"settings": "res://scripts/ui/screens/settings_screen.gd",
 	"credits": "res://scripts/ui/screens/credits_screen.gd",
-	"workshop": "res://scripts/ui/screens/workshop_screen.gd",
 	"play": "res://scripts/ui/screens/play_screen.gd",
 	"tutorial": "res://scripts/ui/screens/tutorial_screen.gd",
 	"results": "res://scripts/ui/screens/results_screen.gd",
@@ -56,9 +55,13 @@ func _ready() -> void:
 	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_overlay)
+	ErrorWatch.install(_overlay)   # test builds: errors shown on the phone
 	get_tree().root.set_meta("app", self)
 	get_tree().set_auto_accept_quit(true)
 	get_tree().set_quit_on_go_back(false)
+	# the ChatGPT figures at every size the title, procession, stops and workshop draw them, made
+	# now rather than on a screen's first frame
+	FigureSprites.warm_new()
 	if start_screen != "":
 		open(start_screen, start_args)
 	else:
@@ -72,6 +75,7 @@ func current() -> Screen:
 
 ## Push a screen by name.
 func open(name: String, args: Dictionary = {}) -> Screen:
+	ErrorWatch.crumb("begin open " + name)
 	var screen := _make(name, args)
 	var prev := current()
 	stack.append(screen)
@@ -82,11 +86,13 @@ func open(name: String, args: Dictionary = {}) -> Screen:
 		prev.hide()
 	_enter(screen, 1.0)
 	screen_changed.emit(screen)
+	ErrorWatch.crumb("end open " + name)
 	return screen
 
 
 ## Swap the top screen for another (play -> results, first-run steps).
 func replace(name: String, args: Dictionary = {}) -> Screen:
+	ErrorWatch.crumb("begin replace " + name)
 	var old: Screen = stack.pop_back() if not stack.is_empty() else null
 	if old != null:
 		old.queue_free()
@@ -97,6 +103,7 @@ func replace(name: String, args: Dictionary = {}) -> Screen:
 	screen.build()
 	_enter(screen, 1.0)
 	screen_changed.emit(screen)
+	ErrorWatch.crumb("end replace " + name)
 	return screen
 
 
@@ -117,7 +124,7 @@ func back() -> void:
 	var top: Screen = stack.pop_back()
 	top.queue_free()
 	var prev := current()
-	PxType.smooth = prev.screen_name() == "play_screen" and prev.get("backdrop") != null and not bool(prev.get("pixel"))
+	PxType.smooth = false
 	prev.show()
 	prev.on_resume()
 	_enter(prev, -1.0)

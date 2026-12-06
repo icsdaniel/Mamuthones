@@ -126,10 +126,11 @@ func test_the_count_in_is_seen_on_the_audio_sticks() -> void:
 	await _to_time(c, s.notes[0].t + 0.01)
 	await tree.process_frame
 	check(not cv.is_showing(), "nothing is shown once the notes arrive")
-	# The count is drawn over the top of the lanes, never near the hit line where notes are stepped.
+	# The count is drawn over the resting step buttons, below the hit line: never over the road where
+	# the first notes come down (Daniele, 2026-11-07).
 	var lanes: LaneView = play.get("lanes")
-	var hit_zone_top := lanes.get_global_transform() * Vector2(0.0, LaneSkin.hit_line_y(lanes.field_rect()) - lanes.field_rect().size.y * 0.25)
-	check(cv.get_global_rect().end.y <= hit_zone_top.y, "the count-in sits well above the hit line")
+	var hit := lanes.get_global_transform() * Vector2(0.0, LaneSkin.hit_line_y(lanes.field_rect()))
+	check(cv.get_global_rect().position.y >= hit.y, "the count-in sits below the hit line, over the buttons")
 	check(cv.get_global_rect().size.y > 150.0, "and is big (%.0f px tall)" % cv.get_global_rect().size.y)
 	_close(app)
 
@@ -170,13 +171,8 @@ func test_wrong_lane_marks_the_pressed_button() -> void:
 	check(lanes.marks_shown().has("wrong:0"), "a red mark on the button pressed (%s)" % str(lanes.marks_shown()))
 	check(lanes.marks_shown().has("faint:2"), "only a faint mark on the note it was meant for")
 	check(lanes.call("_button_state", 2) != "miss", "the other lane's button does not flash")
-	var words: JudgementWords = play.get("words")
-	var on_pressed := false
-	for rr in words.shown_rects():
-		var third := lanes.get_global_rect().size.x / 3.0
-		if rr.get_center().x < lanes.get_global_rect().position.x + third:
-			on_pressed = true
-	check(on_pressed and " ".join(words.shown()).contains(tr("judge_wrong")), "\"Wrong lane\" is written under the pressed lane")
+	var v: Verdict = play.get("verdict")
+	check(" ".join(v.shown()).contains(tr("judge_wrong").to_upper()), "\"Wrong lane\" is the verdict (the red mark is on the pressed button)")
 	ev = ev.duplicate()
 	ev.pressed = false
 	router._input(ev)
@@ -282,5 +278,22 @@ func test_half_beats_in_sixteenth_runs_are_silver() -> void:
 	check(lv._sixteenth(n[1]) and lv._sixteenth(n[3]), "sixteenths are silver")
 	check(lv._sixteenth(n[2]), "the half beat between them is silver too")
 	check(not lv._sixteenth(n[5]), "a lone eighth stays violet")
+	check(not lv._sixteenth(n[0]) and not lv._sixteenth(n[4]), "on-beat notes are neither")
+	lv.free()
+
+
+## A swung song's sixteenths sit late (.295, not .25: outside review, 2026-10-31). They are silver
+## too, not violet like a half beat, and the half beat between two of them joins the run.
+func test_swung_sixteenths_are_silver() -> void:
+	var song := SongData.from_dict({"id": "t", "bpm": 120, "offset": 1.0, "length": 0.0, "swing": 0.045, "charts": {"easy": [
+		{"b": 0, "k": "step", "lane": 1}, {"b": 0.295, "k": "step", "lane": 0}, {"b": 0.5, "k": "step", "lane": 1},
+		{"b": 0.795, "k": "step", "lane": 2}, {"b": 2, "k": "step", "lane": 1}, {"b": 2.5, "k": "step", "lane": 0},
+		{"b": 3, "k": "step", "lane": 1}]}})
+	var lv := LaneView.new()
+	lv.session = Session.new(song, "easy")
+	var n := lv.session.notes
+	check(lv._sixteenth(n[1]) and lv._sixteenth(n[3]), "swung sixteenths are silver")
+	check(lv._sixteenth(n[2]), "the half beat between swung sixteenths is silver too")
+	check(not lv._sixteenth(n[5]), "a lone eighth in a swung song stays violet")
 	check(not lv._sixteenth(n[0]) and not lv._sixteenth(n[4]), "on-beat notes are neither")
 	lv.free()

@@ -110,6 +110,16 @@ func test_profile_corruption_and_versions() -> void:
 	check_eq(w.best("s2", "easy").get("score"), 1000, "good best kept")
 	check_eq(w.plays(), 0, "bad count -> 0")
 	w.free()
+	# Versions 1 and 2 -> 3: the standard speed went 1.0 -> 1.6 -> 1.0, so a profile on either
+	# standard ends on 1.0; a speed chosen by hand is kept.
+	for pair in [[1, 1.0, 1.0], [1, 2.2, 2.2], [2, 1.6, 1.0], [2, 2.2, 2.2]]:
+		cfg = ConfigFile.new()
+		cfg.set_value("meta", "version", pair[0])
+		cfg.set_value("settings", "values", {"note_speed": pair[1]})
+		ProfileScript.write_sealed(cfg, P)
+		var m := _fresh_profile()
+		check_eq(m.get_setting("note_speed"), pair[2], "v%d speed %s -> %s" % pair)
+		m.free()
 	# A file from a newer version: loaded, and a copy kept for later.
 	cfg = ConfigFile.new()
 	cfg.set_value("meta", "version", 99)
@@ -141,7 +151,8 @@ func test_progression_unlock_order() -> void:
 	var p := _fresh_profile()
 	var lb := _boards()
 	p.leaderboards = lb
-	check_eq(Progression.story_order(), ["s1", "s2", "s3", "s4", "s5", "s6", "s7"] as Array[String], "story order by stop")
+	# the tutorial (s1) is in the Tutorial screen, not the story (2026-10-28)
+	check_eq(Progression.story_order(), ["s2", "s3", "s4", "s5", "s6", "s7"] as Array[String], "story order by stop")
 	check(Progression.is_unlocked("s1", p), "stop 1 open")
 	# Every stop is open from the start; the story still starts at stop 2 (the tutorial is optional).
 	for id in Progression.story_order():
@@ -320,8 +331,9 @@ func test_grades_from_old_saves_and_thresholds() -> void:
 func test_song_library() -> void:
 	SongLibrary.use_directory(STORY)
 	check_eq(SongLibrary.all().size(), 7, "7 stops")
-	check_eq(SongLibrary.story().size(), 7, "story includes the tutorial")
-	check_eq(SongLibrary.story()[0].kind, "tutorial", "the workshop first")
+	check_eq(SongLibrary.story().size(), 6, "the story leaves the tutorial to the Tutorial screen")
+	check_eq(SongLibrary.story()[0].stop, 2, "the story starts at stop 2")
+	check_eq(SongLibrary.tutorial().kind, "tutorial", "the tutorial song is found on its own")
 	check_eq(SongLibrary.get_song("s3_remix"), SongLibrary.get_song("s3"), "remix id gives the base song")
 	check(SongLibrary.is_remix_id("s3_remix") and not SongLibrary.is_remix_id("s3"), "is_remix_id")
 	check_eq(SongLibrary.get_song("nope"), null, "unknown id")

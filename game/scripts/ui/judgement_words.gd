@@ -15,6 +15,7 @@ const COLORS := {
 	"late": UIKit.LATE, "miss": Color("#8a7c6c"), "held": Color.WHITE, "wrong": Color("#e24a32"),
 }
 const HAIR := Color("#c08a2e")      ## the flanking gold rules (GOLD3)
+const MIN_PLATE_W := 56            ## cells: the judgement board's least width
 const CHORD_MS := 80                ## words this close together belong to one chord
 
 var _spots := {}   # int key -> [HBoxContainer, Label, Label, Tween, centre: Vector2, quality: String, shown at: ms]
@@ -54,7 +55,7 @@ func show_word(word: String, side: String, at: Vector2, quality: String, life :=
 	spot[4] = at
 	spot[5] = quality
 	spot[6] = Time.get_ticks_msec()
-	w.add_theme_color_override("font_color", COLORS.get(quality, Palette.BONE))
+	w.add_theme_color_override("font_color", _ink(quality))
 	if side != "":
 		h.add_theme_color_override("font_color", UIKit.side_color(side))
 	_set_face(spot, false)
@@ -100,14 +101,20 @@ func show_word(word: String, side: String, at: Vector2, quality: String, life :=
 	tw.tween_property(box, "modulate:a", 0.0, 0.12)
 
 
+## The word's ink on its paper plate.
+static func _ink(q: String) -> Color:
+	return Color("#c9bba0") if q == "miss" else (Color("#c8352a") if q == "wrong" else Color("#141014"))
+
+
 ## Sets the word's face: the big pixel small caps in a K0 outline with a drop shadow (`small`: the
 ## plain caps face, two lanes' words side by side); perfect and held in the cream-to-gold face, the
 ## rest tinted.
 func _set_face(spot: Array, small: bool) -> void:
 	var w: Label = spot[1]
 	var gold: bool = spot[5] == "perfect" or spot[5] == "held"
-	var face := ("caps" if small else "big") + ("_gold" if gold else "")
-	PxType.label(w, face, COLORS.get(spot[5], Palette.BONE))
+	var face := "caps" if small else "score"
+	w.set_meta("q", spot[5])
+	PxType.label(w, face, _ink(str(spot[5])))
 	w.reset_size()
 	(spot[0] as Control).queue_redraw()
 
@@ -138,6 +145,8 @@ static func _overlaps(a: Control, b: Control) -> bool:
 ## carries an early/late hint: the lane's early/late ticks stand at its edges then.
 func _draw_rules(box: Control, w: Label) -> void:
 	if box.get_child_count() > 1 and (box.get_child(1) as Control).visible:
+		return
+	if _plate(box, w):
 		return
 	var P := PxArt.PX
 	var y := roundf((w.position.y + w.size.y * 0.5) / P) * P
@@ -171,3 +180,43 @@ func shown_rects() -> Array[Rect2]:
 		if (spot[0] as Control).modulate.a > 0.5:
 			out.append((spot[0] as Control).get_global_rect())
 	return out
+
+
+## Makes, before the song, the banner behind every word the play screen can show (keys: the words'
+## i18n keys), in both faces and both inks, so none is made the first time it appears mid-song.
+func warm(keys: Array) -> void:
+	var w := UIKit.label("", UIKit.HUD, false, HORIZONTAL_ALIGNMENT_CENTER)
+	add_child(w)
+	w.visible = false
+	for key in keys:
+		for face in ["big", "big_gold", "caps", "caps_gold"]:
+			PxType.label(w, face)
+			w.text = tr(key)
+			w.reset_size()
+			w.size = w.get_combined_minimum_size()
+			Hud.sliced("judge_plate", _plate_cells(w))
+	w.queue_free()
+
+
+## The banner's size in cells round word w: at its own proportions (never stretched), wide enough
+## for the word and tall enough for it.
+func _plate_cells(w: Label) -> Vector2i:
+	var P := PxArt.PX
+	var asp := Hud._aspect("judge_plate")
+	# never narrower than MIN_PLATE_W: the smaller face two words together drop to (and a short word)
+	# gets the same board as the first word, not a smaller one
+	var cw := maxi(maxi(roundi(w.size.x / P) + 14, roundi((roundi(w.size.y / P) + 4) * asp)), MIN_PLATE_W)
+	return Vector2i(cw, roundi(cw / asp))
+
+
+## Daniele's ChatGPT judgement banner (art/ai/judge_plate: a carved bronze-framed board with its word
+## taken out, tools/art/chatgpt/cut_sheets.py) behind the word, which stays the game's own text so it
+## is translated. False when there is no picture (the gold rules are drawn instead).
+func _plate(box: Control, w: Label) -> bool:
+	# the Woodcut look's plate: cream paper in an ink border, the word printed on it in ink
+	var c := w.position + w.size * 0.5
+	var pad := Vector2(14.0, 6.0)
+	var r := Rect2(c - w.size * 0.5 - pad, w.size + pad * 2.0)
+	box.draw_rect(r.grow(4.0), Color("#141014"))
+	box.draw_rect(r, Color("#4a3c38") if str(w.get_meta("q", "")) == "miss" else Color("#efe6d2"))
+	return true

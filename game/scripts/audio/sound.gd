@@ -20,7 +20,7 @@ const BUS_NAMES: Array[String] = ["Music", "Bells", "Sfx", "Ambience"]
 const BUS_TRIM_DB := {"Music": -2.0, "Bells": 0.0, "Sfx": -7.0, "Ambience": 0.0}
 ## Each ring of the player's bells dips the music this much for DUCK_HOLD seconds, so
 ## the ring lands on top of the music (the bells are the reward).
-const DUCK_DB := 3.0
+const DUCK_DB := 4.5
 const DUCK_ATTACK := 0.015
 const DUCK_HOLD := 0.13
 const DUCK_RELEASE := 0.12
@@ -33,6 +33,18 @@ const QUALITY_TAKES: Array[int] = [3, 3, 3, 3, 2, 2]
 const TAKES := 3
 const LANES := 3
 const UI_NAMES: Array[String] = ["tap", "back", "unlock", "carve", "result", "cue"]
+## Juice stings (tools/audio/sfx/juice.py): combo milestones, a long combo lost, the multiplier
+## rising and topping out, health running out, and the results screen's count, stamp and new best.
+const JUICE_NAMES: Array[String] = ["combo_1", "combo_2", "combo_3", "combo_break", "unison_up", "unison_top",
+	"fail", "count_tick", "stamp_1", "stamp_2", "stamp_3", "new_best"]
+## Each sting's level, dB: the in-play ones sit under the music and the bells, so they flavour a
+## run without covering the beat; the results ones can speak up.
+## (On the Bells bus, which has no trim: a bell's on-time chime is -8 dB.)
+const JUICE_DB := {"combo_1": -12.0, "combo_2": -11.0, "combo_3": -10.0, "combo_break": -11.0, "unison_up": -12.0,
+	"unison_top": -9.0, "fail": -5.0, "count_tick": -15.0, "stamp_1": -5.0, "stamp_2": -4.5, "stamp_3": -3.5,
+	"new_best": -5.0}
+## Stings tuned to the song's key (resampled like the chimes); the rest play as written.
+const JUICE_TUNED: Array[String] = ["combo_1", "combo_2", "combo_3", "unison_up", "unison_top"]
 const AMBIENCES: Array[String] = ["fire", "crowd", "wind"]
 
 ## A suggested ambience for each story stop (index = stop number, 1..7), for
@@ -50,6 +62,10 @@ const NOTE_ACCENT_DB := -6.0
 const ACCENT_CHIME_DB := -8.0
 const ACCENT_GOOD_DB := -4.0
 const ACCENT_CHAIN_DB := 2.0
+const CLANG_DB := -1.0            ## a bell rung on time (clang), loud: the bells are the game's voice
+const CLANG_GOOD_DB := -2.5
+const CLANG_OCTAVE_CHAIN := 4
+const STOMP_DB := 0.0
 const ACCENT_OCTAVE_CHAIN := 4
 const ACCENT_OCTAVE_DB := -5.0
 ## After this many perfect/good rings in a row the load keeps jangling between rings.
@@ -103,11 +119,16 @@ var _tone_pool: Array[AudioStreamPlayer] = []
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _miss_pool: Array[AudioStreamPlayer] = []
 var _accent_pool: Array[AudioStreamPlayer] = []
+var _juice_pool: Array[AudioStreamPlayer] = []
+var _clangs: Array = [[], []]
+var _clang_octaves: Array = []
+var _stomps: Array = []
+var _juice := {}        # name -> AudioStream (juice/<name>.wav)
 var _last_miss := -1.0
 var _hold_players: Array[AudioStreamPlayer] = []
 var _amb_players: Array[AudioStreamPlayer] = []
 var _jangle_player: AudioStreamPlayer
-var _next := PackedInt32Array([0, 0, 0, 0, 0, 0, 0])  # the player after the last one used, per pool
+var _next := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])  # the player after the last one used, per pool
 
 var _key_pc := 2
 var _tone_pitch := 1.0  # odd keys play the tone a semitone below, resampled up
@@ -397,6 +418,49 @@ func ui(name: String) -> void:
 	_play(_sfx_pool, 4, _pick(takes, 400 + UI_NAMES.find(name)), randf_range(-0.8, 0.0))
 
 
+## A juice sting (JUICE_NAMES). pitch scales it on top (the results' count climbs with it); the
+## in-play ones are tuned to the song's key.
+## A bell rung by the player's tilt (Daniele, 2026-11-30: "bells should be heard and feel rewarding
+## in the right tempo"; "a mix between real clang and song's key"): the load's cowbells slammed with a
+## tuned bell on top, the song's root on a tilt down and its fifth on a tilt up (juice.py clang).
+## Perfect at full weight, Good a little softer, Early/Late the plain early/late ring. From
+## CLANG_OCTAVE_CHAIN bells in a row on time, a high bell rings over it too. The music steps back
+## for it. The play screen plays it on the beat (PlayScreen._snap_sound).
+func clang(up: bool, quality: String, chain := 1) -> void:
+	if quality == "early" or quality == "late" or quality == "ok":
+		bell(BellSets.STANDARD, up, quality, 0.5)
+		return
+	var d := 0 if up else 1
+	var soft := 0.0 if quality == "perfect" else CLANG_GOOD_DB
+	var grow := ACCENT_CHAIN_DB * clampf(float(chain - 1) / float(CLANG_OCTAVE_CHAIN - 1), 0.0, 1.0)
+	_play(_accent_pool, 6, _pick(_clangs[d], 140 + d), CLANG_DB + soft + grow + randf_range(-0.4, 0.0), chime_pitch(_key_pc, false))
+	if chain >= CLANG_OCTAVE_CHAIN:
+		_play(_accent_pool, 6, _pick(_clang_octaves, 142), CLANG_DB - 5.0 + soft, chime_pitch(_key_pc, up))
+	_duck_hold = DUCK_HOLD * 1.6
+	_update_jangle(BellSets.STANDARD if _accents.has(BellSets.STANDARD) else _alias(BellSets.STANDARD), _quality_index(quality), quality)
+
+
+## The two-thumb stomp landed (juice.py stomp_hit: a deep boom, a drum, and the whole load thrown
+## down). One thumb only: the dull half-stomp.
+func stomp_hit(quality: String, both := true) -> void:
+	if not both:
+		stomp_half(1)
+		return
+	var soft := 0.0 if quality == "perfect" else (-1.5 if quality == "good" else -4.0)
+	_play(_accent_pool, 6, _pick(_stomps, 143), STOMP_DB + soft, randf_range(0.985, 1.015))
+	_duck_hold = DUCK_HOLD * 2.5
+
+
+func juice(name: String, pitch := 1.0) -> void:
+	var st: AudioStream = _juice.get(name)
+	if st == null:
+		return
+	var p := pitch
+	if name in JUICE_TUNED:
+		p *= chime_pitch(_key_pc, false)
+	_play(_juice_pool, 7, st, float(JUICE_DB.get(name, -6.0)) + randf_range(-0.4, 0.0), p)
+
+
 ## Crossfades to a looping ambience: fire, crowd or wind. Several can be layered with
 ## "+", for example "fire+crowd".
 func ambience(name: String) -> void:
@@ -463,9 +527,11 @@ func stop_count_in() -> void:
 ## Not part of the play API: stops every sound at once (quitting, tests). The audio
 ## server needs a moment afterwards to release the streams.
 func stop_all() -> void:
-	for pool in [_bell_pool, _accent_pool, _row_pool, _foot_pool, _tone_pool, _sfx_pool, _hold_players, _amb_players]:
+	for pool in [_bell_pool, _accent_pool, _juice_pool, _row_pool, _foot_pool, _tone_pool, _sfx_pool, _miss_pool, _hold_players, _amb_players]:
 		for p: AudioStreamPlayer in pool:
 			p.stop()
+	_set_distort(false)
+	_distort_left = 0.0
 	if _jangle_player:
 		_jangle_player.stop()
 	if _count_player:
@@ -595,7 +661,10 @@ func _play(pool: Array[AudioStreamPlayer], which: int, stream: AudioStream, gain
 	p.volume_db = gain_db
 	p.pitch_scale = pitch
 	var base: StringName = bus if bus != &"" else p.get_meta("bus", p.bus)
-	if _cueing:
+	# a miss distorts the cued sounds already ringing (the missed note's own); one cued while that
+	# lasts is the next note's, heard clean: it was on the cued bus and came out distorted, so in a
+	# fast run one miss spoilt the on-time notes after it for 0.4 s
+	if _cueing and _distort_left <= 0.0:
 		base = BUS_SFX_CUED if base == &"Sfx" else BUS_BELLS_CUED
 	p.bus = base
 	p.play()
@@ -752,6 +821,11 @@ func _load_all() -> void:
 	_ui["carve"] = _load_takes("ui/carve_%d.wav", TAKES)
 	_ui["unlock"] = [_load("ui/unlock.ogg")]
 	_ui["result"] = [_load("ui/result.ogg")]
+	for j in JUICE_NAMES:
+		_juice[j] = _load("juice/%s.wav" % j)
+	_clangs = [_load_takes("juice/clang_up_%d.wav", 2), _load_takes("juice/clang_down_%d.wav", 2)]
+	_clang_octaves.assign(_load_takes("juice/clang_octave_%d.wav", 2))
+	_stomps.assign(_load_takes("juice/stomp_%d.wav", 2))
 	for a in AMBIENCES:
 		var s := _load("ambience/%s.ogg" % a)
 		_set_loop(s)
@@ -787,13 +861,16 @@ func _set_loop(s: AudioStream) -> void:
 
 
 func _make_players() -> void:
-	_fill(_bell_pool, 10, "Bells")
+	# enough voices that a dense passage never cuts a sound off mid-ring (a stolen voice stops dead,
+	# a click): bells and chimes ring up to 1 s, and on time every bell layers a thump and a chime or two
+	_fill(_bell_pool, 12, "Bells")
 	_fill(_row_pool, 6, "Bells")
-	_fill(_foot_pool, 4, "Sfx")
-	_fill(_tone_pool, 4, "Sfx")
+	_fill(_foot_pool, 6, "Sfx")
+	_fill(_tone_pool, 6, "Sfx")
 	_fill(_sfx_pool, 6, "Sfx")
 	_fill(_miss_pool, 3, "Bells")
-	_fill(_accent_pool, 4, "Bells")
+	_fill(_accent_pool, 12, "Bells")
+	_fill(_juice_pool, 4, "Bells")
 	_fill(_hold_players, LANES, "Sfx")
 	_fill(_amb_players, AMBIENCES.size(), "Ambience")
 	for i in AMBIENCES.size():

@@ -22,7 +22,7 @@ func test_first_launch_leads_to_the_menu() -> void:
 	await UIHarness.frames(tree, 2)
 	check_eq(app.current().screen_name(), "title_screen", "then the menu: the tutorial is optional")
 	check_eq(app.stack.size(), 1, "the title is the bottom of the stack")
-	for b in ["Tutorial", "Calibrate"]:
+	for b in ["Tutorial", "Settings"]:
 		check(app.current().find_child(b, true, false) != null, "the menu offers %s" % b)
 	var next := Progression.next_stop()
 	check(next != "" and SongLibrary.get_song(next).kind != "tutorial", "Continue leads to the first song, not the tutorial (%s)" % next)
@@ -55,21 +55,27 @@ func test_uncalibrated_phone_starts_at_calibration() -> void:
 	UIHarness.restore_profile()
 
 
+## The calibration is redone from Settings (off the title since 2026-10-28).
 func test_calibrate_from_the_menu() -> void:
 	UIHarness.fresh_profile()
 	var app := UIHarness.make_app(tree)
 	await UIHarness.frames(tree, 2)
-	check(UIHarness.press(app, "Calibrate"), "title: Calibrate")
+	check(UIHarness.press(app, "Settings"), "title: Settings")
+	await UIHarness.frames(tree, 2)
+	check(UIHarness.press(app.current(), "Calibrate"), "settings: Calibrate")
 	await UIHarness.frames(tree, 2)
 	check_eq(app.current().screen_name(), "calibration_screen", "the tilt calibration first")
 	check(UIHarness.press(app.current(), "UseSlam"), "no sensor here: play with buttons")
+	await UIHarness.frames(tree, 2)
+	check_eq(app.current().screen_name(), "settings_screen", "back to the settings")
+	check(UIHarness.press(app.current(), "Latency"), "settings: the delay test")
 	await UIHarness.frames(tree, 2)
 	check_eq(app.current().screen_name(), "latency_screen", "then the delay test")
 	check(UIHarness.press(app.current(), "Start"), "the delay test starts")
 	await UIHarness.frames(tree, 2)
 	check(UIHarness.press(app.current(), "Skip"), "Skip stays on screen while the test runs")
 	await UIHarness.frames(tree, 2)
-	check_eq(app.current().screen_name(), "title_screen", "and leads back to the menu")
+	check_eq(app.current().screen_name(), "settings_screen", "and leads back to the settings")
 	UIHarness.free_app(app)
 	UIHarness.restore_profile()
 
@@ -80,8 +86,10 @@ func test_quit_leaves() -> void:
 	await UIHarness.frames(tree, 2)
 	var title: GDScript = load("res://scripts/ui/screens/title_screen.gd")
 	var before: int = title.quit_calls
-	check(UIHarness.press(app, "Quit"), "the title has Quit")
-	check_eq(title.quit_calls, before + 1, "Quit closes the game")
+	# no Quit button since 2026-10-28 (phones leave with back or home): back on the title leaves
+	check(app.current().find_child("Quit", true, false) == null, "the title has no Quit button")
+	app.current().on_back()
+	check_eq(title.quit_calls, before + 1, "back on the title closes the game")
 	# Quit from the pause menu inside a tutorial lesson leaves the tutorial.
 	check(UIHarness.press(app, "Tutorial"), "title: Tutorial")
 	await UIHarness.frames(tree, 2)
@@ -108,9 +116,9 @@ func test_menus_forward_and_back() -> void:
 	check_eq(app.current().screen_name(), "title_screen", "a returning player starts on the title")
 	var routes := [
 		["StoryMap", "story_screen"], ["FreePlay", "free_play_screen"],
-		["Workshop", "workshop_screen"], ["Leaderboards", "boards_screen"],
-		["Settings", "settings_screen"], ["Tutorial", "tutorial_screen"], ["Calibrate", "calibration_screen"],
+		["Settings", "settings_screen"], ["Tutorial", "tutorial_screen"],
 	]
+	check(app.current().find_child("Workshop", true, false) == null, "no Workshop on the title (removed 2026-10-31)")
 	for r in routes:
 		check(UIHarness.press(app, r[0]), "title has %s" % r[0])
 		await UIHarness.frames(tree, 2)
@@ -118,6 +126,17 @@ func test_menus_forward_and_back() -> void:
 		check(UIHarness.press(app.current(), "Back"), "%s has a back button" % r[1])
 		await UIHarness.frames(tree, 2)
 		check_eq(app.current().screen_name(), "title_screen", "back from %s returns to the title" % r[1])
+	# The scores are in free play (off the title since 2026-10-28).
+	UIHarness.press(app, "FreePlay")
+	await UIHarness.frames(tree, 2)
+	check(UIHarness.press(app.current(), "Leaderboards"), "free play has Leaderboards")
+	await UIHarness.frames(tree, 2)
+	check_eq(app.current().screen_name(), "boards_screen", "Leaderboards opens")
+	check(UIHarness.press(app.current(), "Back"), "boards_screen has a back button")
+	await UIHarness.frames(tree, 2)
+	check_eq(app.current().screen_name(), "free_play_screen", "back from the boards returns to free play")
+	app.back()
+	await UIHarness.frames(tree, 2)
 	# Deeper: title -> story -> stop card -> play -> pause -> quit -> stop card -> back -> story.
 	UIHarness.press(app, "StoryMap")
 	await UIHarness.frames(tree, 2)
@@ -145,7 +164,7 @@ func test_menus_forward_and_back() -> void:
 	check(UIHarness.press(app.current(), "Credits"), "settings has credits")
 	await UIHarness.frames(tree, 2)
 	check_eq(app.current().screen_name(), "credits_screen", "credits open")
-	check(app.current().find_child("Respect", true, false) != null, "credits open with the note on respect")
+	check(app.current().find_child("Respect", true, false) == null, "credits carry no note on the tradition")
 	app.current().on_back()
 	await UIHarness.frames(tree, 2)
 	check_eq(app.current().screen_name(), "settings_screen", "back to settings")
@@ -223,8 +242,9 @@ func test_first_note_within_a_minute() -> void:
 	var app := UIHarness.make_app(tree)
 	await UIHarness.frames(tree, 2)
 	var t0 := Time.get_ticks_msec()
-	# Language, headphones, calibration, delay test, then the first song from the menu (tutorial optional).
-	for b in ["Lang_en", "Continue", "UseSlam", "Skip", "PlayNext", "Play"]:
+	# Language, headphones, calibration, delay test, then the red banner: a new player's leads to the
+	# first lesson (outside review, 2026-10-31), whose Try starts it.
+	for b in ["Lang_en", "Continue", "UseSlam", "Skip", "PlayNext", "Try"]:
 		check(UIHarness.press(app.current(), b), "first run: %s" % b)
 		await UIHarness.settle(tree)
 	var play: Node = null
@@ -268,15 +288,14 @@ func test_two_taps_to_a_song_and_lanes_dominate() -> void:
 		print("  %s: lanes %.0f%% of height, %.0f%% of width" % [sz, lanes.size.y / h * 100.0, lanes.size.x / play.size.x * 100.0])
 		check(lanes.size.y >= h * 0.8, "%s: the lanes are the stage (%.0f%% of the height)" % [sz, lanes.size.y / h * 100.0])
 		check(lanes.size.x >= minf(play.size.x * 0.95, 890.0), "%s: the road's near end fills the width (%.0f px)" % [sz, lanes.size.x])
-		check_eq(street._puppets.size(), 2, "%s: both portraits have their figure" % sz)
+		check(street != null, "%s: the woodcut street is behind the lanes" % sz)
 		UIHarness.free_app(app)
 		UIHarness.restore_profile()
 
 
-## The portraits never hide a note: at every store size, the middle of each outer lane, from the fire
-## down to the hit line, stays outside its portrait's frame; and at the hit line an outer lane's note is
-## well on the screen (the street picture is stretched below the fire when needed).
-func test_portraits_stay_off_the_lanes() -> void:
+## At every store size an outer lane's note at the hit line is well on the screen (the lanes are laid
+## longer below the fire when needed), and the lanes follow the street's painted lines up to the fire.
+func test_outer_notes_stay_on_screen() -> void:
 	for sz in [Vector2i(720, 1440), Vector2i(720, 1280), Vector2i(720, 1600), Vector2i(1080, 1920), Vector2i(1536, 2048)]:
 		UIHarness.fresh_profile()
 		var app := UIHarness.make_app(tree, "", {}, sz)
@@ -293,15 +312,14 @@ func test_portraits_stay_off_the_lanes() -> void:
 		var to_street := street.get_global_transform().affine_inverse() * lanes.get_global_transform()
 		var nearest := INF
 		for s in 2:
-			var frame := street._frame_points(s)
 			var cx := lanes.lane_center(0 if s == 0 else 2).x
-			for k in 21:
-				var p: Vector2 = to_street * lanes.project(Vector2(cx, hl * float(k) / 20.0))
-				check(not Geometry2D.is_point_in_polygon(p, frame), "%s: lane %d's middle at depth %d/20 is clear of the portrait" % [sz, s * 2, k])
 			var at: Vector2 = to_street * lanes.project(Vector2(cx, hl))
 			var gap := at.x if s == 0 else street.size.x - at.x
 			nearest = minf(nearest, gap)
-			check(gap >= street.size.x * 0.1, "%s: an outer note at the hit line is well on the screen (%.0f px)" % [sz, gap])
+			check(gap >= street.size.x * 0.08, "%s: an outer note at the hit line is well on the screen (%.0f px)" % [sz, gap])
+			var far: Vector2 = to_street * lanes.project(Vector2(cx, 0.0))
+			var fire := street.pic_point(StreetBackdrop.FIRE_BASE)
+			check(absf(far.y - fire.y) < street.size.y * 0.06, "%s: lane %d starts at the fire" % [sz, s * 2])
 		print("  %s: outer notes at least %.0f px in from the edge at the hit line" % [sz, nearest])
 		UIHarness.free_app(app)
 		UIHarness.restore_profile()

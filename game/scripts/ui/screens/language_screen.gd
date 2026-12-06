@@ -1,25 +1,30 @@
 extends Screen
-## First launch, step 1: pick the language. The phone's language is offered first.
+## First launch, step 1: pick the language. The phone's language is offered first, as the red plate.
+## The title's picture and logo above, the cream sheet below, all on the menus' low-res grid (PxSheet).
 
 
 func build() -> void:
-	var box := UIKit.column(self, false, 24)
-	UIKit.spacer(box, 0, true)
-	# The same wordmark as the title screen: the name, then the subtitle.
-	var logo := Logo.new()
+	var sheet := PxSheet.new()
+	sheet.name = "Sheet"
+	add_child(sheet)
+	sheet.add_picture(Vector2.ZERO)
+	var logo := Control.new()      # the name is drawn in the picture
 	logo.name = "Logo"
-	logo.show_title = true
-	logo.subtitle = tr("app_title")
-	logo.custom_minimum_size = Vector2(0, 700)   # x3 on the base screen
-	box.add_child(logo)
-	UIKit.spacer(box, 24)
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.add_child(logo)
+	var y := 87.0
+	sheet.cream_from = y
+	y += 6.0
 	var phone := I18n.system_locale()
 	for code in ["en", "it"] if phone == "en" else ["it", "en"]:
-		var b := UIKit.button(tr("lang_name_" + code), _choose.bind(code),
-			UIKit.PRIMARY if code == phone else "")
-		b.name = "Lang_" + code
-		box.add_child(b)
-	UIKit.spacer(box, 0, true)
+		var first: bool = code == phone
+		var label: String = tr("lang_name_" + code)
+		var content := [PxSheet.line(label, Vector2(32, 4), PxSheet.C if first else PxSheet.K, "f5", 1)]
+		var b := sheet.add_plate("Lang_" + code, Rect2(2, y, 64, 15), PxSheet.R if first else PxSheet.G,
+			content, _choose.bind(code))
+		b.tooltip_text = label
+		y += 15.0 + 6.0
+	sheet.fit(y + 3.0)
 
 
 func _choose(code: String) -> void:

@@ -1,0 +1,14 @@
+{
+ "title": {
+  "en": "The Piazza",
+  "it": "La piazza"
+ },
+ "stop": 6,
+ "bpm": 143.4,
+ "offset": 0.027,
+ "id": "suno_piazza",
+ "audio": "res://audio/music/suno_piazza.ogg",
+ "length": 133.92,
+ "preview": 40.0,
+ "rests": []
+}

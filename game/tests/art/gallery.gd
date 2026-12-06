@@ -80,7 +80,7 @@ func _theme_sheet() -> void:
 		box.add_child(c)
 		return c
 	var l := Label.new(); l.text = "Mamuthones"; add.call(l, "TitleLabel")
-	l = Label.new(); l.text = "The Weight of Bells"; add.call(l, "HeaderLabel")
+	l = Label.new(); l.text = "Sonazzos"; add.call(l, "HeaderLabel")
 	l = Label.new(); l.text = "Stop 2 · Sant'Antonio's Fires"; add.call(l, "SubheaderLabel")
 	l = Label.new(); l.text = "Body text at 28 px: tilt the phone sharply to ring the bells on your back."
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

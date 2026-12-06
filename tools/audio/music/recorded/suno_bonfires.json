@@ -1,0 +1,14 @@
+{
+ "title": {
+  "en": "Around the Bonfires",
+  "it": "Intorno ai falò"
+ },
+ "stop": 3,
+ "bpm": 99.73,
+ "offset": 0.572,
+ "id": "suno_bonfires",
+ "audio": "res://audio/music/suno_bonfires.ogg",
+ "length": 114.76,
+ "preview": 40.0,
+ "rests": []
+}
