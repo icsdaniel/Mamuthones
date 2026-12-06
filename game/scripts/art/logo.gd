@@ -77,7 +77,7 @@ func _draw() -> void:
 		title_subtitle(self, font, subtitle, Vector2(size.x * 0.5, pos.y + ts.y + SUB_SIZE * 0.95), size.x * 0.92, SUB_SIZE)
 
 
-## "◈ ——— The Weight of Bells ——— ◈": the gold subtitle between two gold rules ending in red lozenges.
+## "◈ ——— A Mamoiada Rhythm Game ——— ◈": the gold subtitle between two gold rules ending in red lozenges.
 static func title_subtitle(ci: CanvasItem, font: Font, text: String, center: Vector2, max_w: float, fs: int) -> void:
 	var px := 3.0
 	var dia := Palette.ui("diamond_red")

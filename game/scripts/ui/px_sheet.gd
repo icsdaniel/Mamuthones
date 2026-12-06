@@ -27,6 +27,13 @@ const STRIP := "res://art/woodcut/title_strip.png"
 const STRIP_FRAME := Vector2(135.0, 174.0)
 const STRIP_FRAMES := 60
 const STRIP_LOOP := 2.0
+## The logo's red band in the picture (tools/art/logo/drafts.py logo_band, placed by
+## export_title_strip.py), in cells below the picture's top: one black edge row, the red rows, then
+## a black edge and its shadow. add_picture(at, true) carries it on past the picture to both screen
+## edges (Daniele, 2026-12-05: "fit the logo in the whole horizontal space").
+const BAND_TOP := 69.0
+const BAND_RED := 12.0
+const BAND_BELOW := 3.0
 
 ## Icons, one cell per "#" (render_c.py's _LO icons).
 const ICON_PLAY := ["#...", "##..", "###.", "####", "###.", "##..", "#..."]
@@ -83,9 +90,11 @@ func wrap(s: String, face: String, max_w: int) -> PackedStringArray:
 
 # ---------------------------------------------------------------- items (all in cells)
 
-func add_picture(at: Vector2) -> void:
+func add_picture(at: Vector2, band := true) -> void:
 	_strip = load(STRIP)
 	_animated = true
+	if band:
+		_items.append({"kind": "band", "at": at})
 	_items.append({"kind": "picture", "at": at})
 
 
@@ -215,6 +224,15 @@ func _held(b: Button) -> bool:
 
 func _draw_item(it: Dictionary, off: Vector2) -> void:
 	match it.kind:
+		"band":
+			var top: float = it.at.y + off.y + BAND_TOP
+			var y0 := _px(Vector2(0, top)).y
+			var y1 := _px(Vector2(0, top + 1)).y
+			var y2 := _px(Vector2(0, top + 1 + BAND_RED)).y
+			var y3 := _px(Vector2(0, top + 1 + BAND_RED + BAND_BELOW)).y
+			draw_rect(Rect2(0, y0, size.x, y1 - y0), K)
+			draw_rect(Rect2(0, y1, size.x, y2 - y1), R)
+			draw_rect(Rect2(0, y2, size.x, y3 - y2), K)
 		"picture":
 			if _strip == null:
 				return
