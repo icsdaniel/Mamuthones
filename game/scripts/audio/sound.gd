@@ -508,7 +508,7 @@ func stop_ambience() -> void:
 ## Plays four beats at bpm (a frame drum with a stick click, the first beat a fifth
 ## higher), sample-accurate because the four hits are laid into one stream. Returns
 ## the count-in's length in seconds.
-func count_in(bpm: float) -> float:
+func count_in(bpm: float, beats := 4) -> float:
 	bpm = clampf(bpm, 30.0, 300.0)
 	var beat := int(round(44100.0 * 60.0 / bpm))
 	if _count_hi == null or _count_lo == null or _count_hi.format != AudioStreamWAV.FORMAT_16_BITS \
@@ -516,7 +516,8 @@ func count_in(bpm: float) -> float:
 		push_warning("Sound.count_in: count samples must be imported as uncompressed mono 16-bit")
 		return 0.0
 	var data := PackedByteArray()
-	for i in 4:
+	beats = clampi(beats, 1, 8)
+	for i in beats:
 		var hit: PackedByteArray = (_count_hi if i == 0 else _count_lo).data
 		var n := mini(hit.size(), beat * 2)
 		data.append_array(hit.slice(0, n))
@@ -533,7 +534,7 @@ func count_in(bpm: float) -> float:
 	_count_player.stream = stream
 	_count_player.volume_db = 0.0
 	_count_player.play()
-	return 4.0 * 60.0 / bpm
+	return float(beats) * 60.0 / bpm
 
 
 ## Silences a count-in that is playing (a quick 30 ms fade, no click).

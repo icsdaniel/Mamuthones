@@ -333,6 +333,7 @@ func test_leaving_the_app_while_a_song_loads() -> void:
 	var app := UIHarness.make_app(tree, "play", {"song_id": song.id, "difficulty": "easy"})
 	var play := app.current()
 	play.call("pause")   # before its first frame: the song has not started yet
+	await tree.process_frame
 	check(play.find_child("PauseMenu", true, false) != null, "the pause menu is up")
 	await UIHarness.frames(tree, 4)
 	var c: Conductor = play.get("conductor")

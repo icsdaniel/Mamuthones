@@ -58,9 +58,9 @@ func test_resume_goes_back_to_a_bar_line_and_counts_in() -> void:
 	check(back >= 4.0 and back <= 8.0, "it goes back one to two bars (%.1f beats)" % back)
 	check_near(c.song_time(), music_t, 0.002, "the conductor is moved back to that bar line")
 	var clock: float = play.get("_clock")
-	check_near(float(play.get("_resume_at")) - clock, 4.0 * spb, 0.05, "one bar is counted in before the music")
+	check_near(float(play.get("_resume_at")) - clock, 3.0 * spb, 0.05, "three beats are counted in before the music (Daniele, 2026-12-10)")
 	var cv: CountInView = play.get("count_view")
-	check_eq(cv.digit, 4, "the count starts at 4")
+	check_eq(cv.digit, 3, "the count starts at 3")
 	# The lanes run toward the bar line during the count, so the approach replays.
 	var lanes: LaneView = play.get("lanes")
 	var lt0 := lanes.song_time
@@ -71,7 +71,7 @@ func test_resume_goes_back_to_a_bar_line_and_counts_in() -> void:
 			seen[cv.digit] = true
 		await tree.process_frame
 	check(lanes.song_time > lt0, "the notes approach during the count")
-	check_eq(seen.keys().size(), 4, "4, 3, 2 and 1 are all shown (%s)" % str(seen.keys()))
+	check_eq(seen.keys().size(), 3, "3, 2 and 1 are all shown (%s)" % str(seen.keys()))
 	check(not bool(play.get("paused")), "the music plays after the count")
 	check_near(c.song_time(), music_t, 0.05, "and starts from the bar line")
 	var judged_after := 0

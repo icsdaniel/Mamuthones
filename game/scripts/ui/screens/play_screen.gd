@@ -104,6 +104,9 @@ var _still := false
 var _fail_panel: Control
 var failed := false               ## health ran out: the run is over and records nothing
 var _fail_at := -1.0              ## _clock when the fail menu comes up (-1: not pending)
+## Beats counted in after a pause (Daniele, 2026-12-10: "count at tempo 3 hits"); a restart counts a bar.
+const RESUME_BEATS := 3
+var _count_beats := 4             ## beats in the count-in now running
 var _finish_at := -1.0            ## _clock when the end fade is over and the results come (-1: not pending)
 var _dim := 0.0                   ## how far the bonfire is dimmed for low health (0..1)
 
@@ -442,15 +445,16 @@ func resume_bar_time(t: float) -> float:
 
 
 ## Counts in one bar with Sound's sticks while the music waits at music_t, then starts it.
-func _begin_count(music_t: float) -> void:
+func _begin_count(music_t: float, beats := 4) -> void:
 	if absf(conductor.song_time() - music_t) > 0.001:
 		conductor.seek(music_t)
 	router.release_all()
 	router.enabled = false
 	_count_music_t = music_t
-	var length := Sound.count_in(song.bpm)
+	_count_beats = beats
+	var length := Sound.count_in(song.bpm, beats)
 	if length <= 0.0:
-		length = 4.0 * _spb
+		length = float(beats) * _spb
 	_count_from = _clock + conductor.heard_delay()   # the digits follow the sticks as heard
 	_resume_at = _clock + length
 	_played = false
@@ -1205,8 +1209,11 @@ func _open_pause_menu() -> void:
 	_pause_panel = PauseMenu.new()
 	_pause_panel.z_index = PixelFilter.Z_OVER + 10
 	_pause_panel.name = "PauseMenu"
-	add_child(_pause_panel)
 	(_pause_panel as PauseMenu).chosen.connect(_on_pause_choice)
+	# Deferred: locking the phone or switching apps sends the pause while the tree can be busy
+	# adding children, and a direct add_child() then failed: no menu, no way back (Daniele,
+	# 2026-12-10). _pause_panel is set at once, so a second pause still sees it.
+	add_child.call_deferred(_pause_panel)
 
 
 func _on_pause_choice(what: String) -> void:
@@ -1221,7 +1228,7 @@ func _on_pause_choice(what: String) -> void:
 			# Back to a bar line one to two bars before the pause, count one bar in on the beat grid,
 			# and let the approach replay. Notes already judged stay judged.
 			var t := conductor.song_time()
-			_begin_count(resume_bar_time(t) if _played else t)
+			_begin_count(resume_bar_time(t) if _played else t, RESUME_BEATS)
 		"restart":
 			_end_sound()
 			var again := args.duplicate()
@@ -1244,7 +1251,7 @@ func _tick_count() -> void:
 		var tv := _count_music_t - left + _lead
 		lanes.song_time = tv
 		var k := maxf((_clock - _count_from) / _spb, 0.0)
-		count_view.show_digit(clampi(4 - floori(k), 1, 4), fposmod(k, 1.0))
+		count_view.show_digit(clampi(_count_beats - floori(k), 1, _count_beats), fposmod(k, 1.0))
 		lanes.beat_pulse = 1.0 - fposmod(k, 1.0)
 		_set_beat((tv - song.offset_for(session.remix)) / _spb)
 		return
