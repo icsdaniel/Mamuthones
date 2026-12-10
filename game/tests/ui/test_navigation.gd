@@ -347,3 +347,26 @@ func test_leaving_the_app_while_a_song_loads() -> void:
 	check(not play.get("paused") and c.is_playing(), "and after the count-in the song plays")
 	UIHarness.free_app(app)
 	UIHarness.restore_profile()
+
+
+## Free Play keeps the picked version through difficulty changes and when it is opened again.
+func test_free_play_keeps_the_remix() -> void:
+	UIHarness.fresh_profile()
+	var app := UIHarness.make_app(tree, "free_play")
+	await UIHarness.frames(tree, 2)
+	var fp := app.current()
+	var lead: SongData = SongLibrary.story()[2]
+	fp.call("_pick_stop", lead)
+	var vs := SongLibrary.versions(lead)
+	check(UIHarness.press(fp, "Tab_" + vs[1].id), "the remix tab")
+	for d in ["hard", "expert", "medium"]:
+		check(UIHarness.press(fp, "Tab_" + d), d)
+		check_eq((fp.get("song") as SongData).id, vs[1].id, "the remix stays picked at %s" % d)
+	app.back()
+	await UIHarness.frames(tree, 2)
+	var again := app.open("free_play")
+	await UIHarness.frames(tree, 2)
+	check_eq((again.get("song") as SongData).id, vs[1].id, "opened again, Free Play is still on the remix")
+	check_eq(again.get("difficulty"), "medium", "and on the difficulty picked last")
+	UIHarness.free_app(app)
+	UIHarness.restore_profile()

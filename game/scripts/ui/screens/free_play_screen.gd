@@ -3,6 +3,12 @@ extends Screen
 ## remix when earned. The difficulties are tabs along the top; the song list under them shows each
 ## song's best score and grade at the open difficulty. Below, whether a ghost is there to race.
 
+## The version and difficulty picked last, kept while the game runs: coming back to Free Play (after a
+## song, or from the menu) opens on them instead of the original at Easy (Daniele, 2026-12-10: the
+## remix "switched back" to the original).
+static var last_song_id := ""
+static var last_difficulty := "easy"
+
 var song: SongData
 var difficulty := "easy"
 var use_remix := false
@@ -56,15 +62,18 @@ func build() -> void:
 	play.name = "Play"
 	cols[1].add_child(play)
 	var first := SongLibrary.get_song(Progression.next_stop())
+	var last := SongLibrary.get_song(last_song_id)
+	if last != null:
+		first = _lead_of(last)
 	if first == null and not SongLibrary.story().is_empty():
 		first = SongLibrary.story()[0]
-	_pick_diff(difficulty)
+	_pick_diff(last_difficulty)
 	if first != null:
-		_pick_stop(first)
+		_pick_stop(first, last)
 
 
 ## A stop's row: its lead version, and the stop's versions as tabs above Play (when it has more).
-func _pick_stop(lead: SongData) -> void:
+func _pick_stop(lead: SongData, version: SongData = null) -> void:
 	_lead = lead
 	for id in _song_buttons:
 		UIKit.row_select(_song_buttons[id], id == lead.id)
@@ -76,15 +85,27 @@ func _pick_stop(lead: SongData) -> void:
 		var items := []
 		for v in vs:
 			items.append([v.id, tr("version_" + (v.version if v.version != "" else "original"))])
-		var tabs := UIKit.tabs(_versions, items, lead.id, func(id: String) -> void:
+		var pick: SongData = version if version != null and version in vs else lead
+		var tabs := UIKit.tabs(_versions, items, pick.id, func(id: String) -> void:
 			UIKit.select_tab(_versions.get_node("Tabs"), id)
 			_pick_song(SongLibrary.get_song(id)))
 		tabs.name = "Tabs"
+		_pick_song(pick)
+		return
 	_pick_song(lead)
+
+
+## The stop row a version belongs to (its lead).
+func _lead_of(v: SongData) -> SongData:
+	for s in SongLibrary.story():
+		if v in SongLibrary.versions(s):
+			return s
+	return null
 
 
 func _pick_song(s: SongData) -> void:
 	song = s
+	last_song_id = s.id
 	var remix_open := s.has_remix() and Progression.remix_unlocked(s.id)
 	_remix.visible = s.has_remix()
 	_remix.disabled = not remix_open
@@ -98,6 +119,7 @@ func _pick_song(s: SongData) -> void:
 
 func _pick_diff(d: String) -> void:
 	difficulty = d
+	last_difficulty = d
 	UIKit.select_tab(_tabs, d)
 	_show_bests()
 	_refresh()

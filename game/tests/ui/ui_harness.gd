@@ -16,6 +16,9 @@ static func fresh_profile(first_run_done := true) -> void:
 	Profile.load_profile(PROFILE)
 	Profile.reset()
 	Profile.clear_ghosts()
+	var fp: GDScript = load("res://scripts/ui/screens/free_play_screen.gd")
+	fp.last_song_id = ""
+	fp.last_difficulty = "easy"
 	if first_run_done:
 		for f in Profile.FLAGS:
 			Profile.set_flag(f, true)
