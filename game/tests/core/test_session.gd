@@ -713,10 +713,14 @@ func test_accuracy_and_grades() -> void:
 	s.tap(1, _bt(8) + 0.12, 0)            # late
 	s.update(100)                         # miss
 	check_near(s.accuracy(), (6 + 2 + 0.5) / 10.0, 1e-9, "accuracy formula: Good counts in full, Ok half")
-	check_near(s.grade_score(), 0.75, 1e-9, "the grade counts the miss twice")
-	check_eq(s.grade(), "D", "85 % with a miss in ten notes is a D")
+	var gp := s.grade_parts()
+	check_near(gp.timing, (6 + 2 * Session.TIMING_GOOD + Session.TIMING_OK) / 9.0, 1e-9, "timing: Perfect 1, Good and Ok count less")
+	check_near(gp.hits, 0.9, 1e-9, "nine of ten notes hit")
+	check_near(gp.combo, 0.9, 1e-9, "longest combo nine of ten")
+	check_near(s.grade_score(), 0.4 * gp.timing + 0.4 * 0.9 + 0.2 * sqrt(0.9), 1e-9, "grade = timing + hits + combo")
+	check_eq(s.grade(), "S", "the miss came last, the combo held: S (no S+ with a miss)")
 	check(not s.full_combo(), "a miss is no full combo")
-	var want := {0.0: "F", 0.59: "F", 0.60: "E", 0.69: "E", 0.70: "D", 0.78: "C", 0.85: "B", 0.90: "B", 0.91: "A", 0.95: "A", 0.955: "S", 0.97: "S", 0.98: "S+", 1.0: "S+"}
+	var want := {0.0: "F", 0.67: "F", 0.68: "E", 0.73: "E", 0.74: "D", 0.78: "C", 0.81: "B", 0.84: "B", 0.845: "A", 0.88: "A", 0.89: "S", 0.96: "S", 0.97: "S+", 1.0: "S+"}
 	for acc in want:
 		check_eq(Session.grade_name(Session.rank_for(acc)), want[acc], "%d %%" % roundi(acc * 100.0))
 	check_near(s.mean_offset(), (0.06 + 0.06 + 0.12) / 9.0, 1e-6, "mean offset leans late")
@@ -737,6 +741,28 @@ func test_misses_cap_the_grade() -> void:
 	s.update(100)
 	check(s.accuracy() >= 0.98, "accuracy %.3f is S+ by itself" % s.accuracy())
 	check_eq(s.grade(), "S", "but the miss makes it an S")
+
+
+## Daniele (2026-12-13): the grade reads timing and combo too, not only notes hit.
+func test_grade_reads_timing_and_combo() -> void:
+	var tight := Session.new(make(steps(40)), "easy")
+	var loose := Session.new(make(steps(40)), "easy")
+	for i in 40:
+		tight.tap(1, _bt(i), 0)
+		loose.tap(1, _bt(i) + (0.06 if i % 2 == 0 else 0.1), 0)
+	tight.update(100)
+	loose.update(100)
+	check(tight.grade_rank() > loose.grade_rank(), "same notes hit, worse timing, lower grade (%s vs %s)" % [tight.grade(), loose.grade()])
+	var broken := Session.new(make(steps(40)), "easy")
+	var tail := Session.new(make(steps(40)), "easy")
+	for i in 40:
+		if i % 10 != 5:
+			broken.tap(1, _bt(i), 0)     # four misses spread out: no long combo
+		if i < 36:
+			tail.tap(1, _bt(i), 0)       # four misses at the end: one long combo
+	broken.update(100)
+	tail.update(100)
+	check(broken.grade_score() < tail.grade_score(), "same misses, broken combo scores lower")
 
 
 func test_slam_mode() -> void:

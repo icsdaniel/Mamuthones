@@ -228,7 +228,9 @@ func _breakdown(box: Container) -> void:
 	grid.add_theme_constant_override("h_separation", 16)
 	grid.add_theme_constant_override("v_separation", 6)
 	c.add_child(grid)
-	_row(grid, tr("res_accuracy"), "%d%%" % roundi(session.accuracy() * 100.0), "Accuracy")
+	# The grade's three parts (Daniele, 2026-12-13): timing, notes hit, longest combo.
+	var gp := session.grade_parts()
+	_row(grid, tr("res_grade_parts") % [roundi(gp.timing * 100.0), roundi(gp.hits * 100.0), roundi(gp.combo * 100.0)], "", "GradeParts", true)
 	_row(grid, tr("res_counts") % [int(st.perfect), int(st.good), int(st.early) + int(st.late), int(st.miss) + int(st.wrong)], "", "Counts", true)
 	_row(grid, tr("res_base"), UIKit.fmt_score(roundi(float(b.get("base", 0.0)))), "Base")
 	_row(grid, tr("res_unison") % Hud._mult_text(peak),

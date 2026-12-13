@@ -318,16 +318,15 @@ func _acc_sum() -> float:
 
 
 ## Letter grades, worst to best. A run's grade comes from its grade_score (GRADE_MIN, the least score
-## for each letter): the accuracy with lost notes counted twice, capped by misses (capped_rank). S+
-## needs no lost note but may have stray taps or Oks
+## for each letter): timing, notes hit and combo together. S+ needs no lost note but may have stray
+## taps or Oks
 ## (Daniele, 2026-10-09: reachable without a full combo). A full combo
 ## (no miss, wrong step, stray tap or bell rung into a stand-still; a hold let go early only loses its bonus) is its own mark beside
 ## the grade. The rank is the index in GRADES (F = 0 .. S+ = 7).
 const GRADES: Array[String] = ["F", "E", "D", "C", "B", "A", "S", "S+"]
 const OK_ACC := 0.5            ## what an Ok (early/late) counts for in accuracy
-## The least grade_score for each letter. tests/grade_sim.gd: a clean, tight run (no miss) is S+,
-## a lost note or two an S (capped_rank), about 3 % of notes lost an A, 6 % a B, 10 % a C.
-const GRADE_MIN: Array[float] = [0.0, 0.60, 0.70, 0.78, 0.85, 0.91, 0.955, 0.98]
+## The least grade_score for each letter (see grade_score).
+const GRADE_MIN: Array[float] = [0.0, 0.68, 0.74, 0.78, 0.81, 0.845, 0.89, 0.97]
 const RANK_D := 2
 const RANK_B := 4
 const RANK_S := 6
@@ -335,17 +334,38 @@ const RANK_SPLUS := 7
 
 
 func grade_rank() -> int:
-	return capped_rank(rank_for(grade_score()), lost_notes())
+	var r := rank_for(grade_score())
+	return mini(r, RANK_S) if lost_notes() > 0 else r   # S+ needs no lost note
 
 
-## What the letter grade is read from (2026-12-10): the accuracy, less once more for every lost note,
-## so a missed note costs twice what an Ok does. Before, grades came from the accuracy alone, capped
-## at S for 1-2 misses and at A for more: almost every run on a phone was an A or an S, a few misses
-## and a run full of them looked the same, and S+ and B were never seen (Daniele, 2026-12-13).
+## What the letter grade is read from (Daniele, 2026-12-13: "differentiate ranks also upon combo
+## execution and timing of the note press, not just around hits"; grades were too hard):
+##   GRADE_TIMING x how well the notes hit were timed (Perfect 1, Good TIMING_GOOD, Ok TIMING_OK)
+## + GRADE_HITS   x the share of notes hit
+## + GRADE_COMBO  x sqrt(longest combo / notes)  (the root, so one slip mid-song is not a disaster)
+## tests/grade_sim.gd: tight and clean is S+, tight with a slip or two S, a few misses A, about 6 % of
+## notes lost B, 10 % C; loose timing with no misses is a B.
 func grade_score() -> float:
 	if stats.total == 0:
 		return 0.0
-	return maxf(accuracy() - float(lost_notes()) / float(stats.total), 0.0)
+	var g := grade_parts()
+	return GRADE_TIMING * g.timing + GRADE_HITS * g.hits + GRADE_COMBO * sqrt(g.combo)
+
+
+## The three parts of the grade, each 0..1: timing of the notes hit, share of notes hit, and the
+## longest combo as a share of the notes. Shown on the results screen.
+func grade_parts() -> Dictionary:
+	var tot := maxf(float(stats.total), 1.0)
+	var hits := float(stats.perfect + stats.good + stats.early + stats.late)
+	var timing: float = (stats.perfect + TIMING_GOOD * stats.good + TIMING_OK * (stats.early + stats.late)) / maxf(hits, 1.0)
+	return {"timing": timing, "hits": hits / tot, "combo": minf(float(max_combo) / tot, 1.0)}
+
+
+const GRADE_TIMING := 0.4
+const GRADE_HITS := 0.4
+const GRADE_COMBO := 0.2
+const TIMING_GOOD := 0.75
+const TIMING_OK := 0.4
 
 
 ## Notes lost: missed, or lost to a wrong step. A wrong step whose note was still hit after it

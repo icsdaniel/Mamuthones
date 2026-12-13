@@ -319,7 +319,7 @@ class FakeBackend:
 
 
 func test_grades_from_old_saves_and_thresholds() -> void:
-	check_eq(Progression.entry_grade({"bells": 2, "accuracy": 0.86}), Session.RANK_B, "an old best gets the grade its accuracy earns")
+	check_eq(Progression.entry_grade({"bells": 2, "accuracy": 0.82}), Session.RANK_B, "an old best gets the grade its accuracy earns")
 	check_eq(Progression.entry_grade({"accuracy": 0.99}), Session.RANK_SPLUS, "an old 99 % best is S+")
 	check_eq(Progression.entry_grade({"grade": 7}), Session.RANK_SPLUS, "a saved grade is kept")
 	check_eq(Progression.entry_grade({}), 0, "nothing saved is F")

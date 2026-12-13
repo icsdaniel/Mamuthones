@@ -242,6 +242,7 @@ grade_3,The row moved as one,La fila si è mossa come un corpo solo
 grade_4,The whole row rang as one,Tutta la fila ha suonato come una sola
 res_where,Where your score came from,Da dove viene il punteggio
 res_accuracy,Accuracy,Precisione
+res_grade_parts,Timing %d%% · notes hit %d%% · combo %d%%,Tempo %d%% · note prese %d%% · combo %d%%
 res_counts,%d perfect · %d good · %d ok · %d missed,%d perfetti · %d buoni · %d ok · %d mancati
 res_base,Notes,Note
 res_unison,Unison (up to %s),Unisono (fino a %s)
