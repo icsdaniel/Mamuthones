@@ -74,8 +74,9 @@ func test_audio_exists_and_matches_length() -> void:
 				var last := _last_beat(s)
 				var end_t := float(r["offset"]) + last * 60.0 / float(s["bpm"])
 				check(end_t <= rs.get_length(), "%s remix is long enough for the charts" % f)
-		elif not s.has("version"):
+		elif not s.has("version") and s.get("kind", "") != "tutorial":
 			# Recorded songs keep their remix as its own song file (version "remix"); older ones embed it.
+			# The tutorial plays a recorded track (the Workshop remix) and has no remix of its own.
 			check(false, "%s has a remix" % f)
 
 
