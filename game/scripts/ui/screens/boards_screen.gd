@@ -26,7 +26,7 @@ func build() -> void:
 		for d in song.difficulties():
 			var best: Dictionary = Profile.best(song.id, d)
 			grid.add_child(UIKit.label(tr("diff_" + d), "", false))
-			var score := UIKit.label(UIKit.fmt_score(int(best.get("score", 0))) if not best.is_empty() else "—", "", false)
+			var score := UIKit.label(UIKit.fmt_score(int(best.get("score", 0))) if not best.is_empty() else "", "", false)
 			score.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			score.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			grid.add_child(score)

@@ -125,8 +125,8 @@ func _pick_diff(d: String) -> void:
 	_refresh()
 
 
-## Every stop row shows its best at the chosen difficulty: score and grade (the picked version's on the
-## picked stop, the remix's when the remix is on).
+## Every stop row shows the best grade reached on it (any difficulty, any version) and the best score
+## at the chosen difficulty (the picked version's on the picked stop).
 func _show_bests() -> void:
 	for id in _song_buttons:
 		var b: Button = _song_buttons[id]
@@ -134,7 +134,14 @@ func _show_bests() -> void:
 		if sd == _lead and song != null:
 			sd = song
 		var best: Dictionary = Profile.best(UIKit.board_song_id(sd, use_remix and sd == song), difficulty)
-		_badge(b, UIKit.grade_of(best), UIKit.fmt_score(int(best.get("score", 0))) if not best.is_empty() else "", bool(best.get("full_combo", false)))
+		# The badge is the best grade ever reached on the stop, at any difficulty and in any version
+		# (Daniele, 2026-12-13); the caption is the score at the open difficulty.
+		var top := -1
+		var fc := false
+		for v in SongLibrary.versions(SongLibrary.get_song(id)):
+			top = maxi(top, UIKit.best_grade(v.id))
+			fc = fc or UIKit.any_full_combo(v.id)
+		_badge(b, top, UIKit.fmt_score(int(best.get("score", 0))) if not best.is_empty() else "", fc)
 
 
 ## The best score (caption) and grade (right end) of a song row.
