@@ -713,9 +713,10 @@ func test_accuracy_and_grades() -> void:
 	s.tap(1, _bt(8) + 0.12, 0)            # late
 	s.update(100)                         # miss
 	check_near(s.accuracy(), (6 + 2 + 0.5) / 10.0, 1e-9, "accuracy formula: Good counts in full, Ok half")
-	check_eq(s.grade(), "B", "85 % is a B")
+	check_near(s.grade_score(), 0.75, 1e-9, "the grade counts the miss twice")
+	check_eq(s.grade(), "D", "85 % with a miss in ten notes is a D")
 	check(not s.full_combo(), "a miss is no full combo")
-	var want := {0.0: "F", 0.59: "F", 0.60: "E", 0.69: "E", 0.70: "D", 0.78: "C", 0.85: "B", 0.90: "A", 0.95: "S", 0.97: "S", 0.98: "S+", 1.0: "S+"}
+	var want := {0.0: "F", 0.59: "F", 0.60: "E", 0.69: "E", 0.70: "D", 0.78: "C", 0.85: "B", 0.90: "B", 0.91: "A", 0.95: "A", 0.955: "S", 0.97: "S", 0.98: "S+", 1.0: "S+"}
 	for acc in want:
 		check_eq(Session.grade_name(Session.rank_for(acc)), want[acc], "%d %%" % roundi(acc * 100.0))
 	check_near(s.mean_offset(), (0.06 + 0.06 + 0.12) / 9.0, 1e-6, "mean offset leans late")

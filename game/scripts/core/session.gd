@@ -317,14 +317,17 @@ func _acc_sum() -> float:
 	return stats.perfect + stats.good + OK_ACC * (stats.early + stats.late)
 
 
-## Letter grades, worst to best. A run's grade comes from its accuracy (GRADE_MIN, the least accuracy
-## for each letter), capped by misses (capped_rank). S+ needs no missed note but may have stray taps
-## or Oks (Daniele, 2026-10-09: reachable without a full combo). A full combo
+## Letter grades, worst to best. A run's grade comes from its grade_score (GRADE_MIN, the least score
+## for each letter): the accuracy with lost notes counted twice, capped by misses (capped_rank). S+
+## needs no lost note but may have stray taps or Oks
+## (Daniele, 2026-10-09: reachable without a full combo). A full combo
 ## (no miss, wrong step, stray tap or bell rung into a stand-still; a hold let go early only loses its bonus) is its own mark beside
 ## the grade. The rank is the index in GRADES (F = 0 .. S+ = 7).
 const GRADES: Array[String] = ["F", "E", "D", "C", "B", "A", "S", "S+"]
 const OK_ACC := 0.5            ## what an Ok (early/late) counts for in accuracy
-const GRADE_MIN: Array[float] = [0.0, 0.60, 0.70, 0.78, 0.85, 0.90, 0.95, 0.98]
+## The least grade_score for each letter. tests/grade_sim.gd: a clean, tight run (no miss) is S+,
+## a lost note or two an S (capped_rank), about 3 % of notes lost an A, 6 % a B, 10 % a C.
+const GRADE_MIN: Array[float] = [0.0, 0.60, 0.70, 0.78, 0.85, 0.91, 0.955, 0.98]
 const RANK_D := 2
 const RANK_B := 4
 const RANK_S := 6
@@ -332,7 +335,17 @@ const RANK_SPLUS := 7
 
 
 func grade_rank() -> int:
-	return capped_rank(rank_for(accuracy()), lost_notes())
+	return capped_rank(rank_for(grade_score()), lost_notes())
+
+
+## What the letter grade is read from (2026-12-10): the accuracy, less once more for every lost note,
+## so a missed note costs twice what an Ok does. Before, grades came from the accuracy alone, capped
+## at S for 1-2 misses and at A for more: almost every run on a phone was an A or an S, a few misses
+## and a run full of them looked the same, and S+ and B were never seen (Daniele, 2026-12-13).
+func grade_score() -> float:
+	if stats.total == 0:
+		return 0.0
+	return maxf(accuracy() - float(lost_notes()) / float(stats.total), 0.0)
 
 
 ## Notes lost: missed, or lost to a wrong step. A wrong step whose note was still hit after it
