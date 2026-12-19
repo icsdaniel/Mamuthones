@@ -9622,5 +9622,6 @@
   "medium": "hard",
   "hard": "expert",
   "expert": "expert"
- }
+ },
+ "key_mode": "major"
 }

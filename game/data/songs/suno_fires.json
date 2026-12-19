@@ -12,7 +12,7 @@
  "audio": "res://audio/music/suno_fires.ogg",
  "length": 171.023,
  "preview": 40.0,
- "key_root": 62,
+ "key_root": 64,
  "sections": [
   {
    "name": "intro",
@@ -8251,5 +8251,6 @@
   "medium": "hard",
   "hard": "expert",
   "expert": "expert"
- }
+ },
+ "key_mode": "minor"
 }

@@ -59,6 +59,10 @@ const ROW_DB: Array[float] = [-80.0, -20.0, -16.0, -12.0, -9.0, -6.0]
 const ACCENT_THUMP_DB := -3.0
 ## The soft tuned tone on every note's time (note_accent), under the step's own tone.
 const NOTE_ACCENT_DB := -6.0
+## A step or hold the player hit (hit_tone): a soft pluck in the song's key, under the music.
+## Perfect at HIT_DB, a Good a little softer, an Ok (early or late) clearly softer.
+const HIT_DB := -3.0
+const HIT_QUALITY_DB := {"perfect": 0.0, "good": -2.0, "held": -2.0, "early": -6.0, "late": -6.0, "ok": -6.0}
 const ACCENT_CHIME_DB := -8.0
 const ACCENT_GOOD_DB := -4.0
 const ACCENT_CHAIN_DB := 2.0
@@ -89,7 +93,9 @@ const BUS_LATE := &"BellsLate"
 ## a miss turns on their distortion for MISS_DISTORT seconds, so a ring already sounding breaks up.
 const BUS_BELLS_CUED := &"BellsCued"
 const BUS_SFX_CUED := &"SfxCued"
-const MISS_DISTORT := 0.4
+const MISS_DISTORT := 0.15
+## The miss sound's level: a clear "no", but under a ring, so it does not cover the next beat.
+const MISS_DB := -4.0
 
 # bells: set id -> Array of 12 Arrays (quality slot * 2 + (0 up / 1 down)) of takes
 var _bells := {}
@@ -100,6 +106,7 @@ var _row: Array = []
 var _feet: Array = []   # [lane] -> takes
 var _feet_ok: Array = []   # [lane] -> takes of the dull, off-beat step
 var _tones: Array = []  # [lane] -> 6 streams, for pitch classes 0, 2, .. 10
+var _hits: Array = []   # [lane] -> 6 streams (hits.py), like _tones
 var _drones: Array = [] # [lane] -> 12 looping streams
 var _calls: Array[AudioStream] = []
 var _ropes: Array[AudioStream] = []
@@ -314,6 +321,18 @@ func note_accent(lane: int) -> void:
 	_play(_tone_pool, 3, _tones[lane][_key_pc >> 1], NOTE_ACCENT_DB + randf_range(-0.5, 0.0), _tone_pitch)
 
 
+## A step or hold the player hit (Daniele, 2026-12-06: "not loud music fx could be on everything
+## that is hit by the player"): a soft kalimba-like pluck at the lane's pitch in the song's key (Left
+## the root, Middle the fifth, Right the octave), on the Sfx bus, well under the music. Off with
+## Profile's hit_tones.
+func hit_tone(lane: int, quality := "perfect") -> void:
+	if _hits.is_empty():
+		return
+	lane = clampi(lane, 0, LANES - 1)
+	var q := float(HIT_QUALITY_DB.get(quality, -6.0))
+	_play(_tone_pool, 3, _hits[lane][_key_pc >> 1], HIT_DB + q + randf_range(-0.5, 0.0), _tone_pitch)
+
+
 ## A hold kept to its end: the small bell rung once at the lane's pitch (Left the root, Middle the
 ## fifth, Right the octave, like the lanes' own tones), a little louder than a bell's chime.
 func hold_done(lane: int) -> void:
@@ -333,15 +352,16 @@ static func chime_pitch(key_pc: int, up: bool) -> float:
 
 ## A miss: a note gone by unplayed, a step on the wrong lane, or a tap with nothing to hit. A cracked
 ## bell's rasping buzz groaning down a fourth over a dry clack, on the Bells bus (as loud as a ring,
-## not 7 dB under like the steps); the music steps back for twice a ring's dip and the load's jangle
-## is choked. Misses within MISS_GAP of each other sound once.
+## a little under a ring) and the load's jangle is choked. Misses within MISS_GAP of each other sound
+## once. The music is NOT ducked any more and the beat sounds break up only briefly (MISS_DISTORT):
+## right after a slip the player needs the beat to come back on (Daniele, 2026-12-06: "the moment I
+## slip one note it's the worst to come back").
 func miss() -> void:
 	var now := Time.get_ticks_msec() * 0.001
 	if _last_miss >= 0.0 and now - _last_miss < MISS_GAP:
 		return
 	_last_miss = now
-	_play(_miss_pool, 5, _pick(_misses, 303), randf_range(-1.0, 0.0), randf_range(0.98, 1.02))
-	_duck_hold = DUCK_HOLD * 2.0
+	_play(_miss_pool, 5, _pick(_misses, 303), MISS_DB + randf_range(-1.0, 0.0), randf_range(0.98, 1.02))
 	_set_distort(true)
 	_distort_left = MISS_DISTORT
 	_streak = 0
@@ -488,7 +508,7 @@ func stop_ambience() -> void:
 ## Plays four beats at bpm (a frame drum with a stick click, the first beat a fifth
 ## higher), sample-accurate because the four hits are laid into one stream. Returns
 ## the count-in's length in seconds.
-func count_in(bpm: float) -> float:
+func count_in(bpm: float, beats := 4) -> float:
 	bpm = clampf(bpm, 30.0, 300.0)
 	var beat := int(round(44100.0 * 60.0 / bpm))
 	if _count_hi == null or _count_lo == null or _count_hi.format != AudioStreamWAV.FORMAT_16_BITS \
@@ -496,7 +516,8 @@ func count_in(bpm: float) -> float:
 		push_warning("Sound.count_in: count samples must be imported as uncompressed mono 16-bit")
 		return 0.0
 	var data := PackedByteArray()
-	for i in 4:
+	beats = clampi(beats, 1, 8)
+	for i in beats:
 		var hit: PackedByteArray = (_count_hi if i == 0 else _count_lo).data
 		var n := mini(hit.size(), beat * 2)
 		data.append_array(hit.slice(0, n))
@@ -513,7 +534,7 @@ func count_in(bpm: float) -> float:
 	_count_player.stream = stream
 	_count_player.volume_db = 0.0
 	_count_player.play()
-	return 4.0 * 60.0 / bpm
+	return float(beats) * 60.0 / bpm
 
 
 ## Silences a count-in that is playing (a quick 30 ms fade, no click).
@@ -800,14 +821,17 @@ func _load_all() -> void:
 		_feet.append(_load_takes("steps/foot_%d_%%d.wav" % lane, TAKES))
 		_feet_ok.append(_load_takes("steps/foot_ok_%d_%%d.wav" % lane, TAKES))
 		var tones: Array = []
+		var hits: Array = []
 		var drones: Array = []
 		for pc in 12:
 			if pc % 2 == 0:
 				tones.append(_load("steps/tone_%d_%02d.wav" % [lane, pc]))
+				hits.append(_load("steps/hit_%d_%02d.wav" % [lane, pc]))
 			var d := _load("loops/drone_%d_%02d.ogg" % [lane, pc])
 			_set_loop(d)
 			drones.append(d)
 		_tones.append(tones)
+		_hits.append(hits)
 		_drones.append(drones)
 	_calls.assign(_load_takes("voice/call_%d.wav", 4))
 	_ropes.assign(_load_takes("fx/rope_%d.wav", TAKES))

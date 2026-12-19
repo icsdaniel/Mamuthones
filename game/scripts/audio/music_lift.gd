@@ -5,7 +5,7 @@ extends RefCounted
 ## Two parts, the larger one taken:
 ## - the run: every hit on time (Perfect, Good, a hold kept, a bell rung on time) raises a floor the
 ##   layer sits on, up to RUN_MAX; an Ok lowers it a little, a miss (or a wrong or stray tap) drops it
-##   to nothing. So while the player keeps time the tune is already up when the next note sounds:
+##   to MISS_KEEP of itself. So while the player keeps time the tune is already up when the next note sounds:
 ##   nothing waits on the phone's audio delay.
 ## - the accent: every note pushes the layer higher for a moment at its own time, fading back to the
 ##   run over SWELL_BEATS, as if it was hit on time. The play screen calls accent() when the music
@@ -22,6 +22,9 @@ const SWELL_BEATS := 0.6
 const ATTACK := 0.01
 const RELEASE := 0.12
 const CUT := 0.05
+## What a miss keeps of the run (2026-12-06; it was nothing, a hole in the music right when the
+## player needs the tune to find the beat again). The next hits on time build it back up.
+const MISS_KEEP := 0.4
 
 var run := 0.0
 var swell := 0.0
@@ -45,9 +48,8 @@ func ok() -> void:
 
 
 func miss() -> void:
-	run = 0.0
+	run *= MISS_KEEP
 	swell = 0.0
-	_cut = true
 
 
 func reset() -> void:

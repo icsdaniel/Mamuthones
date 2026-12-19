@@ -104,6 +104,9 @@ var _still := false
 var _fail_panel: Control
 var failed := false               ## health ran out: the run is over and records nothing
 var _fail_at := -1.0              ## _clock when the fail menu comes up (-1: not pending)
+## Beats counted in after a pause (Daniele, 2026-12-10: "count at tempo 3 hits"); a restart counts a bar.
+const RESUME_BEATS := 3
+var _count_beats := 4             ## beats in the count-in now running
 var _finish_at := -1.0            ## _clock when the end fade is over and the results come (-1: not pending)
 var _dim := 0.0                   ## how far the bonfire is dimmed for low health (0..1)
 
@@ -127,8 +130,7 @@ func build() -> void:
 	session = Session.new(song, difficulty, options)
 	_spb = 60.0 / song.bpm
 	_first_t = session.notes[0].t if not session.notes.is_empty() else song.time_of(0.0, session.remix)
-	var best: Dictionary = Profile.best(session.song_key(), difficulty)
-	var gd = best.get("ghost", {})
+	var gd = Profile.ghost(session.song_key(), difficulty)
 	if gd is Dictionary and not (gd as Dictionary).is_empty():
 		ghost = Ghost.from_dict(gd)
 
@@ -318,6 +320,7 @@ func build() -> void:
 
 	_bell_cue = bell_cue_on(difficulty)
 	Sound.set_key(song.key_root)
+	_hit_tones = bool(Profile.get_setting("hit_tones"))
 	Sound.row_bells(0)
 	Sound.stop_ambience()   # no background loops: the music and the bells are the sound (Daniele, 2026-10-15)
 	resized.connect(_layout_router)
@@ -330,6 +333,21 @@ func _start() -> void:
 		return
 	settled = true
 	_layout_router()
+	_start_music()
+	if _pause_panel != null:
+		# The app was left while the song was loading (pause() opened the menu then, before there was
+		# any music to stop): hold the music that just started, so it does not play under the menu
+		# while the notes stand still. Resume counts in from here.
+		if _resume_at >= 0.0:
+			_resume_at = -1.0
+			Sound.stop_count_in()
+			count_view.clear()
+		conductor.pause()
+		paused = true
+		_played = false
+
+
+func _start_music() -> void:
 	if args.has("lead_in"):
 		conductor.play(song, session.remix, _first_t - float(args.lead_in))
 		_played = true
@@ -427,15 +445,16 @@ func resume_bar_time(t: float) -> float:
 
 
 ## Counts in one bar with Sound's sticks while the music waits at music_t, then starts it.
-func _begin_count(music_t: float) -> void:
+func _begin_count(music_t: float, beats := 4) -> void:
 	if absf(conductor.song_time() - music_t) > 0.001:
 		conductor.seek(music_t)
 	router.release_all()
 	router.enabled = false
 	_count_music_t = music_t
-	var length := Sound.count_in(song.bpm)
+	_count_beats = beats
+	var length := Sound.count_in(song.bpm, beats)
 	if length <= 0.0:
-		length = 4.0 * _spb
+		length = float(beats) * _spb
 	_count_from = _clock + conductor.heard_delay()   # the digits follow the sticks as heard
 	_resume_at = _clock + length
 	_played = false
@@ -841,6 +860,11 @@ func _on_judged(note: Note, judgement: String, offset: float) -> void:
 			_bell_chain = 0
 	if judgement == "miss":
 		Sound.miss()
+	if is_step and (good or soft) and _hit_tones:
+		# a soft pluck in the song's key on every step and hold hit, heard on the beat
+		var hl := lane
+		var hq := judgement
+		_snap_sound(note.t, func() -> void: Sound.hit_tone(hl, hq))
 	if HIT_SOUNDS and note != null and note.is_bell() and (good or soft):
 		var up := note.up
 		var q := judgement
@@ -850,6 +874,8 @@ func _on_judged(note: Note, judgement: String, offset: float) -> void:
 ## Bells and stomps sound on the player's hit (Daniele, 2026-11-30: bells "should be heard and feel
 ## rewarding in the right tempo"), the rest stays the music's lift (NOTE_SOUNDS).
 const HIT_SOUNDS := true
+## Steps and holds the player hits play Sound.hit_tone (Profile's hit_tones, on by default).
+var _hit_tones := true
 var _snapped: Array = []          ## hit sounds waiting for their beat: [song time to start, Callable]
 
 
@@ -1156,6 +1182,8 @@ func _open_fail_menu() -> void:
 func pause() -> void:
 	if done or failed or session == null or _pause_panel != null:
 		return
+	if _finish_at >= 0.0:
+		return   # the song is over and fading out: the results come anyway (a Resume replayed the end)
 	if run_log != null:
 		run_log.event(_song_t, "pause")
 	if _resume_at >= 0.0:
@@ -1181,8 +1209,11 @@ func _open_pause_menu() -> void:
 	_pause_panel = PauseMenu.new()
 	_pause_panel.z_index = PixelFilter.Z_OVER + 10
 	_pause_panel.name = "PauseMenu"
-	add_child(_pause_panel)
 	(_pause_panel as PauseMenu).chosen.connect(_on_pause_choice)
+	# Deferred: locking the phone or switching apps sends the pause while the tree can be busy
+	# adding children, and a direct add_child() then failed: no menu, no way back (Daniele,
+	# 2026-12-10). _pause_panel is set at once, so a second pause still sees it.
+	add_child.call_deferred(_pause_panel)
 
 
 func _on_pause_choice(what: String) -> void:
@@ -1197,7 +1228,7 @@ func _on_pause_choice(what: String) -> void:
 			# Back to a bar line one to two bars before the pause, count one bar in on the beat grid,
 			# and let the approach replay. Notes already judged stay judged.
 			var t := conductor.song_time()
-			_begin_count(resume_bar_time(t) if _played else t)
+			_begin_count(resume_bar_time(t) if _played else t, RESUME_BEATS)
 		"restart":
 			_end_sound()
 			var again := args.duplicate()
@@ -1220,7 +1251,7 @@ func _tick_count() -> void:
 		var tv := _count_music_t - left + _lead
 		lanes.song_time = tv
 		var k := maxf((_clock - _count_from) / _spb, 0.0)
-		count_view.show_digit(clampi(4 - floori(k), 1, 4), fposmod(k, 1.0))
+		count_view.show_digit(clampi(_count_beats - floori(k), 1, _count_beats), fposmod(k, 1.0))
 		lanes.beat_pulse = 1.0 - fposmod(k, 1.0)
 		_set_beat((tv - song.offset_for(session.remix)) / _spb)
 		return

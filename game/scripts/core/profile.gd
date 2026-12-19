@@ -41,6 +41,7 @@ const DEFAULT_SETTINGS := {
 	"visual_offset": 0.06,   # seconds the notes are drawn early (screen and touch delay); see visual_offset()
 	"bell_cue": true,        # the bell cue shown at Easy and Medium
 	"bell_cue_all": false,   # ...and at Hard and Expert too (an assist; outside review, 2026-10-31)
+	"hit_tones": true,       # a soft pluck in the song's key on every step and hold hit (2026-12-06)
 	"step_knocks": false,    # a knock on each step button (off: hits on time bring up the song's tune instead)
 }
 const FLAGS: Array[String] = ["language_chosen", "headphones_seen", "calibrated", "latency_tested", "tutorial_done"]
@@ -68,6 +69,7 @@ var _plays := 0
 var _dirty := false
 ## What happened on the last load: "new", "ok", "backup", "corrupt", "future".
 var load_status := "new"
+var _moved_ghosts := false   ## ghosts were moved out of the profile while reading it: save it slim
 
 
 func _ready() -> void:
@@ -175,6 +177,55 @@ func all_bests() -> Dictionary:
 	return _bests
 
 
+## The best run's ghost for a song and difficulty ({} when there is none). Ghosts live in their own
+## small files next to the profile (ghost_dir()), not in it: inside, every best's whole score line
+## made the profile about 0.5 MB, rewritten and checked twice at every song's end and every time the
+## app was left (2026-12-06).
+func ghost(song_key: String, difficulty: String) -> Dictionary:
+	var p := _ghost_path(song_key + ":" + difficulty)
+	if not FileAccess.file_exists(p):
+		return {}
+	var d = JSON.parse_string(FileAccess.get_file_as_string(p))
+	return d if d is Dictionary else {}
+
+
+## Whether a best has a ghost saved.
+func has_ghost(song_key: String, difficulty: String) -> bool:
+	return FileAccess.file_exists(_ghost_path(song_key + ":" + difficulty))
+
+
+## The folder the ghosts of this profile are kept in.
+func ghost_dir() -> String:
+	return path.get_base_dir().path_join(path.get_file().get_basename() + "_ghosts")
+
+
+## Removes every ghost of this profile (tests start from an empty one).
+func clear_ghosts() -> void:
+	var dir := ghost_dir()
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(dir.path_join(f)))
+
+
+func _ghost_path(key: String) -> String:
+	return ghost_dir().path_join(key.replace(":", "__").validate_filename() + ".json")
+
+
+# Writes a ghost: times to the millisecond, so a whole song is a few KB.
+func _save_ghost(key: String, g: Dictionary) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(ghost_dir()))
+	var out := g.duplicate()
+	var t = g.get("t", [])
+	if t is Array or t is PackedFloat32Array or t is PackedFloat64Array:
+		var r := []
+		for x in t:
+			r.append(snappedf(float(x), 0.001))
+		out["t"] = r
+	var f := FileAccess.open(_ghost_path(key), FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(out))
+		f.close()
+
+
 func plays() -> int:
 	return _plays
 
@@ -199,7 +250,8 @@ func record_result(session: Session) -> Dictionary:
 		if prev.is_empty() or session.score > prev_score:
 			out.new_best = true
 			e.score = session.score
-			e.ghost = Ghost.from_session(session).to_dict()
+			e.erase("ghost")
+			_save_ghost(key, Ghost.from_session(session).to_dict())
 			e.slam = session.slam
 			e.date = Time.get_date_string_from_system(true)
 		e.accuracy = maxf(float(prev.get("accuracy", 0.0)), session.accuracy())
@@ -276,8 +328,9 @@ func load_profile(p_path := PATH) -> void:
 		# Written by a newer build: keep a copy so a later update can pick it up again.
 		load_status = "future"
 		_set_aside(path, ".v%d.cfg" % version, true)
+	_moved_ghosts = false
 	_read(cfg, version)
-	if load_status == "backup":
+	if load_status == "backup" or (_moved_ghosts and load_status == "ok"):
 		save()
 	changed.emit()
 
@@ -402,6 +455,13 @@ func _read(cfg: ConfigFile, version: int) -> void:
 		for k in b:
 			var e = b[k]
 			if e is Dictionary and typeof(e.get("score", null)) in [TYPE_INT, TYPE_FLOAT]:
+				if e.has("ghost"):
+					# older profiles kept the ghost inside: move it to its own file
+					var g = e["ghost"]
+					e.erase("ghost")
+					if g is Dictionary and not (g as Dictionary).is_empty() and not FileAccess.file_exists(_ghost_path(str(k))):
+						_save_ghost(str(k), g)
+					_moved_ghosts = true
 				_bests[str(k)] = e
 	var n = cfg.get_value("stats", "plays", 0)
 	_plays = int(n) if typeof(n) in [TYPE_INT, TYPE_FLOAT] else 0

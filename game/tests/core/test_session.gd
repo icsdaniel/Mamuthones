@@ -713,9 +713,14 @@ func test_accuracy_and_grades() -> void:
 	s.tap(1, _bt(8) + 0.12, 0)            # late
 	s.update(100)                         # miss
 	check_near(s.accuracy(), (6 + 2 + 0.5) / 10.0, 1e-9, "accuracy formula: Good counts in full, Ok half")
-	check_eq(s.grade(), "B", "85 % is a B")
+	var gp := s.grade_parts()
+	check_near(gp.timing, (6 + 2 * Session.TIMING_GOOD + Session.TIMING_OK) / 9.0, 1e-9, "timing: Perfect 1, Good and Ok count less")
+	check_near(gp.hits, 0.9, 1e-9, "nine of ten notes hit")
+	check_near(gp.combo, 0.9, 1e-9, "longest combo nine of ten")
+	check_near(s.grade_score(), 0.4 * gp.timing + 0.4 * 0.9 + 0.2 * sqrt(0.9), 1e-9, "grade = timing + hits + combo")
+	check_eq(s.grade(), "S", "the miss came last, the combo held: S (no S+ with a miss)")
 	check(not s.full_combo(), "a miss is no full combo")
-	var want := {0.0: "F", 0.59: "F", 0.60: "E", 0.69: "E", 0.70: "D", 0.78: "C", 0.85: "B", 0.90: "A", 0.95: "S", 0.97: "S", 0.98: "S+", 1.0: "S+"}
+	var want := {0.0: "F", 0.67: "F", 0.68: "E", 0.73: "E", 0.74: "D", 0.78: "C", 0.81: "B", 0.84: "B", 0.845: "A", 0.88: "A", 0.89: "S", 0.96: "S", 0.97: "S+", 1.0: "S+"}
 	for acc in want:
 		check_eq(Session.grade_name(Session.rank_for(acc)), want[acc], "%d %%" % roundi(acc * 100.0))
 	check_near(s.mean_offset(), (0.06 + 0.06 + 0.12) / 9.0, 1e-6, "mean offset leans late")
@@ -736,6 +741,28 @@ func test_misses_cap_the_grade() -> void:
 	s.update(100)
 	check(s.accuracy() >= 0.98, "accuracy %.3f is S+ by itself" % s.accuracy())
 	check_eq(s.grade(), "S", "but the miss makes it an S")
+
+
+## Daniele (2026-12-13): the grade reads timing and combo too, not only notes hit.
+func test_grade_reads_timing_and_combo() -> void:
+	var tight := Session.new(make(steps(40)), "easy")
+	var loose := Session.new(make(steps(40)), "easy")
+	for i in 40:
+		tight.tap(1, _bt(i), 0)
+		loose.tap(1, _bt(i) + (0.06 if i % 2 == 0 else 0.1), 0)
+	tight.update(100)
+	loose.update(100)
+	check(tight.grade_rank() > loose.grade_rank(), "same notes hit, worse timing, lower grade (%s vs %s)" % [tight.grade(), loose.grade()])
+	var broken := Session.new(make(steps(40)), "easy")
+	var tail := Session.new(make(steps(40)), "easy")
+	for i in 40:
+		if i % 10 != 5:
+			broken.tap(1, _bt(i), 0)     # four misses spread out: no long combo
+		if i < 36:
+			tail.tap(1, _bt(i), 0)       # four misses at the end: one long combo
+	broken.update(100)
+	tail.update(100)
+	check(broken.grade_score() < tail.grade_score(), "same misses, broken combo scores lower")
 
 
 func test_slam_mode() -> void:
@@ -1128,3 +1155,45 @@ func test_a_wrong_step_with_its_note_still_hit_loses_no_note() -> void:
 	check_eq(s.lost_notes(), 0, "no note was lost")
 	check_eq(s.max_combo, 4, "the longest combo counts the hits after it")
 	check_eq(s.grade(), "S+", "every note hit perfectly is not capped")
+
+
+## Coming back after a slip (Daniele, 2026-12-06: "the moment I slip one note it's the worst to come
+## back"): the next on-time tap takes the next note, not the missed one, and costs nothing else.
+func test_slip_recovery_takes_the_next_note() -> void:
+	# Sixteenths 150 ms apart on one lane (100 bpm): skip one, hit the next dead on.
+	var chart := []
+	for i in 8:
+		chart.append({"b": i * 0.25, "k": "step", "lane": 1})
+	var sd := SongData.from_dict({"id": "t", "bpm": 100, "offset": 1.0, "charts": {"expert": chart}})
+	var s := Session.new(sd, "expert")
+	var n := s.notes
+	s.tap(1, n[0].t, 0)
+	s.update(n[1].t + 0.1)                      # note 1 skipped, still inside its late window
+	var r := s.tap(1, n[2].t + 0.005, 0)
+	check(r.note == n[2], "the on-time tap takes the note it was aimed at")
+	check_eq(r.judgement, "perfect", "and it is a Perfect, not a late hit on the skipped note")
+	check_eq(n[1].judgement, "miss", "the skipped note is missed at once")
+	for i in range(3, 8):
+		s.tap(1, n[i].t, 0)
+		s.update(n[i].t)
+	check_eq(s.stats.miss, 1, "one slip, one miss")
+	check_eq(s.combo, 6, "the combo builds again from the next note")
+	# Played 50 ms late all through, every note still reads as its own late Good (note-lock kept).
+	var late := Session.new(sd, "expert")
+	for m in late.notes.duplicate():
+		late.tap(1, m.t + 0.05, 0)
+		late.update(m.t + 0.05)
+	check_eq(late.stats.good, 8, "a steadily late player is not pushed onto the next note")
+
+
+## A slip's late tap that took the next note early: the player's own tap on that note a moment later
+## is a second tap on it, free, not a stray or a wrong step.
+func test_second_tap_on_a_played_note_is_free() -> void:
+	var s := Session.new(make([{"b": 0, "k": "step", "lane": 0}, {"b": 0.5, "k": "step", "lane": 0}, {"b": 0.5, "k": "step", "lane": 2}]), "easy")
+	s.update(_bt(0) + 0.14)
+	check_eq(s.stats.miss, 1, "the first note was missed")
+	var r := s.tap(0, _bt(0.5) - 0.1, 1)       # the late thumb, nearer the next note
+	check(r.note == s.notes[1], "the late thumb takes the next note")
+	var again := s.tap(0, _bt(0.5) + 0.01, 2)  # the player's own tap for it
+	check_eq(again.judgement, "", "the second tap is free")
+	check_eq(s.stats.stray + s.stats.wrong, 0, "no stray and no wrong step, though lane 2 is due")

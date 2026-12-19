@@ -108,6 +108,7 @@ static func column(parent: Control, scroll := true, separation := 20) -> VBoxCon
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		sc.follow_focus = true
 		hide_bars(sc)
+		TouchScroll.attach(sc)
 		margin.add_child(sc)
 		sc.add_child(center)
 		center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -140,6 +141,7 @@ static func column_with_footer(parent: Control, separation := 16) -> Array[VBoxC
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	hide_bars(sc)
+	TouchScroll.attach(sc)
 	outer.add_child(sc)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", separation)
